@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FIXTURE: Generic SP Metadata (Salesforce / enterprise app style) -->
+<md:EntityDescriptor
+  xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"
+  xmlns:ds="http://www.w3.org/2000/09/xmldsig#"
+  entityID="https://my-app.example.com">
+
+  <md:SPSSODescriptor
+    AuthnRequestsSigned="true"
+    WantAssertionsSigned="true"
+    protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+
+    <md:KeyDescriptor use="signing">
+      <ds:KeyInfo>
+        <ds:X509Data>
+          <ds:X509Certificate>
+            MIICpDCCAYwCCQDU+pQ4pHgSpDANBgkqhkiG9w0BAQsFADAUMRIwEAYDVQQDDAls
+            b2NhbGhvc3QwHhcN...TRUNCATED...
+          </ds:X509Certificate>
+        </ds:X509Data>
+      </ds:KeyInfo>
+    </md:KeyDescriptor>
+
+    <md:KeyDescriptor use="encryption">
+      <ds:KeyInfo>
+        <ds:X509Data>
+          <ds:X509Certificate>
+            MIICpDCCAYwCCQDU+pQ4pHgSpDANBgkqhkiG9w0BAQsFADAUMRIwEAYDVQQDDAls
+            b2NhbGhvc3QwHhcN...TRUNCATED...
+          </ds:X509Certificate>
+        </ds:X509Data>
+      </ds:KeyInfo>
+    </md:KeyDescriptor>
+
+    <!-- SP requires persistent or emailAddress — NOT transient -->
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</md:NameIDFormat>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</md:NameIDFormat>
+
+    <md:AssertionConsumerService
+      Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+      Location="https://my-app.example.com/saml/acs"
+      index="0"
+      isDefault="true"/>
+
+    <md:SingleLogoutService
+      Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect"
+      Location="https://my-app.example.com/saml/slo"/>
+
+    <!-- Required attributes that IdP must send -->
+    <md:AttributeConsumingService index="0">
+      <md:ServiceName xml:lang="en">My App</md:ServiceName>
+      <md:RequestedAttribute
+        Name="http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"
+        FriendlyName="email"
+        isRequired="true"/>
+      <md:RequestedAttribute
+        Name="http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname"
+        FriendlyName="firstName"
+        isRequired="true"/>
+      <md:RequestedAttribute
+        Name="http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname"
+        FriendlyName="lastName"
+        isRequired="true"/>
+      <md:RequestedAttribute
+        Name="http://schemas.xmlsoap.org/ws/2005/05/identity/claims/groups"
+        FriendlyName="groups"
+        isRequired="false"/>
+    </md:AttributeConsumingService>
+
+  </md:SPSSODescriptor>
+</md:EntityDescriptor>

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+*.js.map
+*.d.ts.map
+
+# Don't commit real SAML assertions or tokens (may contain PII)
+fixtures/real/

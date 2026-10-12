@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FIXTURE: Multi-issue SAML Response (realistic "nothing works" scenario)
+  Issues this agent should detect:
+    [CRITICAL] Audience does not match SP entity ID — "invalid_audience" rejections
+    [HIGH]     NameID format is "transient" but SP requires "emailAddress" / "persistent"
+    [HIGH]     Destination URL doesn't match the SP's ACS URL
+    [MEDIUM]   Missing expected user attributes (firstName, lastName, groups)
+    [LOW]      No Signature on the Assertion (unsigned assertion)
+-->
+<samlp:Response
+  xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"
+  xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"
+  ID="_broken001"
+  Version="2.0"
+  IssueInstant="2026-03-07T10:00:00Z"
+  Destination="https://my-app.example.com/saml/login"
+  InResponseTo="_req_broken">
+
+  <!-- Issuer is the IdP entity ID -->
+  <saml:Issuer>https://dev-123456.okta.com/app/exk1abc/sso/saml/metadata</saml:Issuer>
+
+  <samlp:Status>
+    <samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/>
+  </samlp:Status>
+
+  <!-- No <ds:Signature> on the Response — unsigned -->
+
+  <saml:Assertion ID="_broken_assertion_001" Version="2.0" IssueInstant="2026-03-07T10:00:00Z">
+
+    <saml:Issuer>https://dev-123456.okta.com/app/exk1abc/sso/saml/metadata</saml:Issuer>
+
+    <!-- No Signature on Assertion either — completely unsigned -->
+
+    <saml:Subject>
+      <!-- ISSUE: Transient NameID — SP likely expects emailAddress or persistent -->
+      <saml:NameID Format="urn:oasis:names:tc:SAML:2.0:nameid-format:transient">
+        _3b7e4f1a2c9d8e5f6b0a4c7d2e8f1a3b
+      </saml:NameID>
+      <saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
+        <saml:SubjectConfirmationData
+          NotOnOrAfter="2030-03-07T10:05:00Z"
+          Recipient="https://my-app.example.com/saml/login"
+          InResponseTo="_req_broken"/>
+      </saml:SubjectConfirmation>
+    </saml:Subject>
+
+    <saml:Conditions NotBefore="2026-03-07T09:59:50Z" NotOnOrAfter="2030-03-07T10:05:00Z">
+      <saml:AudienceRestriction>
+        <!-- ISSUE: Wrong audience — SP entity ID is "https://my-app.example.com" -->
+        <saml:Audience>https://staging.my-app.example.com</saml:Audience>
+      </saml:AudienceRestriction>
+    </saml:Conditions>
+
+    <saml:AuthnStatement AuthnInstant="2026-03-07T10:00:00Z">
+      <saml:AuthnContext>
+        <saml:AuthnContextClassRef>
+          urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport
+        </saml:AuthnContextClassRef>
+      </saml:AuthnContext>
+    </saml:AuthnStatement>
+
+    <!-- ISSUE: Only email attribute present; SP requires firstName, lastName, groups -->
+    <saml:AttributeStatement>
+      <saml:Attribute Name="http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress">
+        <saml:AttributeValue>bob.builder@contoso.com</saml:AttributeValue>
+      </saml:Attribute>
+    </saml:AttributeStatement>
+
+  </saml:Assertion>
+</samlp:Response>
