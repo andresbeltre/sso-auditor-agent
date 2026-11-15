@@ -69,6 +69,7 @@ export function triageError(facts: TriageFacts): TriageResult {
   const notes: string[] = [];
 
   let hint: { idp: VendorIdp; source: "input" | "url" | "code" } | null = null;
+  let hintCode: string | undefined; // the code the hint came from, when source is "code"
   if (facts.idp && facts.idp !== "unknown") hint = { idp: facts.idp, source: "input" };
   else {
     hint = url ? detectIdp({ url }) : null;
@@ -77,6 +78,7 @@ export function triageError(facts: TriageFacts): TriageResult {
         const byCode = detectIdp({ code: c });
         if (byCode) {
           hint = byCode;
+          hintCode = extractErrorCodes(c)[0] ?? c.trim();
           break;
         }
       }
@@ -89,12 +91,23 @@ export function triageError(facts: TriageFacts): TriageResult {
   let others: CatalogEntry[] = [];
   let hits: CatalogEntry[] = [];
   let unknownVendorCode: { code: string; idp: VendorIdp } | null = null;
+  // First code whose only catalog entries are other IdPs' generic entries (dropped because the IdP is known).
+  let otherIdpCode: { code: string; idps: IdpId[]; oauth: boolean } | null = null;
 
   for (const c of codes) {
     hits = findEntries(c, hint?.idp);
     if (hint) {
       const h = hint.idp;
+      const all = hits;
       hits = hits.filter((e) => !isGeneric(e) || e.idp === h || e.idp === "saml");
+      if (hits.length === 0 && all.length > 0 && !otherIdpCode) {
+        const first = all[0]!;
+        otherIdpCode = {
+          code: first.codeKind === "message-only" ? c.trim() : first.code,
+          idps: [...new Set(all.map((e) => e.idp))],
+          oauth: all.some((e) => e.codeKind === "oauth-error"),
+        };
+      }
     }
     if (hits.length > 0) {
       entry = hits[0];
@@ -145,6 +158,10 @@ export function triageError(facts: TriageFacts): TriageResult {
           notes.push(`You said the IdP is ${hint.idp}, but code ${entry.code} belongs to ${entry.idp}; check which IdP actually showed this error.`);
         } else if (hint.source === "url") {
           notes.push(`The page host suggests ${hint.idp}; code ${entry.code} is ${entry.idp} (federation chain?). Check which IdP actually showed this error.`);
+        } else {
+          notes.push(
+            `Code ${hintCode ?? "(unknown)"} on this page is from ${IDP_INFO[hint.idp].name}; code ${entry.code} is from ${IDP_INFO[entry.idp].name}. Check which IdP showed this error.`,
+          );
         }
       }
       if (!(hint && hint.idp === entry.idp)) idpSource = "entry";
@@ -161,6 +178,11 @@ export function triageError(facts: TriageFacts): TriageResult {
   if (!entry) {
     if (unknownVendorCode) {
       notes.push(`Code ${unknownVendorCode.code} is not in the catalog; check ${IDP_INFO[unknownVendorCode.idp].errorReferenceUrl}`);
+    } else if (otherIdpCode && hint) {
+      const info = IDP_INFO[hint.idp];
+      notes.push(
+        `${otherIdpCode.code} is ${otherIdpCode.oauth ? "a standard OAuth error code" : "another IdP's error code"}; the catalog has no ${info.name} entry for it (entries exist for ${otherIdpCode.idps.join(", ")}, not shown because they apply to other IdPs). Check ${info.errorReferenceUrl}.`,
+      );
     } else {
       const noteCode = extracted[0] ?? errorCode;
       if (noteCode) {

@@ -208,6 +208,50 @@ describe("triageError: minors", () => {
   });
 });
 
+describe("triageError: cross-IdP code conflicts (re-review residuals)", () => {
+  it("code-sourced hint conflicting with another IdP's vendor code gets a note (SAML_200 + AADSTS50105)", () => {
+    const r = triageError({ error_code: "SAML_200", message_text: "AADSTS50105 something" });
+    expect(r.confidence).toBe("medium");
+    expect(r.notes.some((n) => n.includes("Code AADSTS50105 on this page is from Microsoft Entra ID") && n.includes("code SAML_200 is from Ping Identity"))).toBe(true);
+  });
+  it("code-sourced hint conflicting with another IdP's vendor code gets a note (Event 364 + AADSTS50105)", () => {
+    const r = triageError({ error_code: "Event 364", message_text: "AADSTS50105 x" });
+    expect(r.confidence).toBe("medium");
+    expect(r.notes.some((n) => n.includes("Code AADSTS50105 on this page is from Microsoft Entra ID") && n.includes("code Event 364 is from Active Directory Federation Services"))).toBe(true);
+  });
+  it("known IdP filtering out other IdPs' generic entries does not claim 'not in the catalog'", () => {
+    const cases = [
+      [{ url: "https://login.microsoftonline.com/common/oauth2/v2.0/token", error_code: "invalid_client" }, "Microsoft Entra ID", ["okta", "google"]],
+      [{ url: "https://example.okta.com/oauth2/v1/authorize", error_code: "redirect_uri_mismatch" }, "Okta", ["google"]],
+    ] as const;
+    for (const [facts, name, others] of cases) {
+      const r = triageError(facts);
+      expect(r.match).toBe("none");
+      expect(r.alternatives).toEqual([]);
+      expect(r.notes.some((n) => n.includes("not in the catalog"))).toBe(false);
+      const note = r.notes.find((n) => n.includes(`the catalog has no ${name} entry for it`));
+      expect(note).toBeDefined();
+      for (const o of others) expect(note).toContain(o);
+      expect(note).toContain("not shown because they apply to other IdPs");
+    }
+  });
+});
+
+describe("lookup_error_code with idp and only other IdPs' generic entries", () => {
+  it("returns found:false naming the IdPs that have entries", async () => {
+    const r = await executeTool("lookup_error_code", { code: "invalid_client", idp: "entra" });
+    expect(r.success).toBe(true);
+    const d = (r as { data: { found: boolean; message: string } }).data;
+    expect(d.found).toBe(false);
+    expect(d.message).toContain("okta");
+    expect(d.message).toContain("google");
+  });
+  it("vendor codes of another IdP are still returned", async () => {
+    const r = await executeTool("lookup_error_code", { code: "AADSTS50105", idp: "okta" });
+    expect(r.success && (r.data as { found: boolean; idp: string }).idp).toBe("entra");
+  });
+});
+
 describe("triage_error tool", () => {
   it("empty input fails", async () => {
     expect(await executeTool("triage_error", {})).toEqual({

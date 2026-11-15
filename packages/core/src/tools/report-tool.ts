@@ -1,4 +1,4 @@
-import { lookupErrorCode } from "../validators/error-codes.js";
+import { lookupErrorCode, idpsWithCode } from "../validators/error-codes.js";
 import type { DiagnosisIssue, DiagnosisReport, AffectedSystem, Severity } from "../types.js";
 import type { ToolResult } from "./types.js";
 import type { VendorIdp } from "../catalog/types.js";
@@ -15,6 +15,18 @@ export function handleLookupErrorCode(input: Record<string, unknown>): ToolResul
     return { success: false, error: "'idp' must be one of entra, okta, google, adfs, ping" };
   }
   const info = lookupErrorCode(code.trim(), idpRaw as VendorIdp | undefined);
+  const owners = !info && idpRaw !== undefined ? idpsWithCode(code.trim()) : [];
+  if (!info && owners.length > 0) {
+    return {
+      success: true,
+      data: {
+        found: false,
+        code: code.trim(),
+        message: `The catalog has no ${idpRaw as string} entry for "${code.trim()}". Entries exist for ${owners.join(", ")}, but they are not returned because their steps apply to those IdPs.`,
+        hint: "Check this IdP's own error reference documentation.",
+      },
+    };
+  }
   if (!info) {
     return {
       success: true,

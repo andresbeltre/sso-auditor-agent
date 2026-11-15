@@ -53,8 +53,16 @@ export function toErrorCodeInfo(entry: CatalogEntry): ErrorCodeInfo {
 
 /** Look up an error code (case-insensitive; tolerates trailing message text after the code). */
 export function lookupErrorCode(code: string, idp?: IdpId): ErrorCodeInfo | null {
-  const entry = findEntries(code, idp)[0];
+  let hits = findEntries(code, idp);
+  // With a known IdP, never return another IdP's steps for a generic (OAuth / message-only) code.
+  if (idp) hits = hits.filter((e) => (e.codeKind !== "oauth-error" && e.codeKind !== "message-only") || e.idp === idp || e.idp === "saml");
+  const entry = hits[0];
   return entry ? toErrorCodeInfo(entry) : null;
+}
+
+/** IdPs that have a catalog entry for this code (any kind), in catalog order. */
+export function idpsWithCode(code: string): IdpId[] {
+  return [...new Set(findEntries(code).map((e) => e.idp))];
 }
 
 export function listKnownCodes(): string[] {
