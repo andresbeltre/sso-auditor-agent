@@ -22,8 +22,8 @@ export const EVIDENCE: readonly EvidenceInstructions[] = [
       "Open SAML-tracer BEFORE you start the login, so it records the whole flow.",
       "In the same browser window, reproduce the failed sign-in from the start (for example, click the app tile or the app's sign-in link).",
       "Stop at the error page. Leave the SAML-tracer window open.",
-      "In SAML-tracer, look for rows flagged as SAML (the SAML request to the IdP and the SAML response back to the app).",
-      "Export or save the trace from SAML-tracer to a file (see the note on the export menu label).",
+      "In SAML-tracer, find the SAML request and SAML response entries for the attempt.",
+      "Use the add-on's export/save option to save the trace to a file.",
       FAILED_LOGIN_ID,
     ],
     whatToSend:
@@ -36,7 +36,7 @@ export const EVIDENCE: readonly EvidenceInstructions[] = [
     ],
     verification: "vendor-docs",
     unconfirmed:
-      "The official listing only describes SAML-tracer ('viewing SAML and WS-Federation messages sent through the browser during single sign-on and single logout'). The export menu label and the 'flagged as SAML' wording were not confirmed in a vendor page; 'open it before the action' comes from an Okta support community answer.",
+      "The official listing only describes SAML-tracer ('viewing SAML and WS-Federation messages sent through the browser during single sign-on and single logout'). The add-on's UI (how entries are shown, the export/save control and its label) is not documented on the pages read, so those steps are generic; 'open it before the action' comes only from an Okta support community answer.",
   },
   {
     kind: "har-chrome",
@@ -113,7 +113,7 @@ export const EVIDENCE: readonly EvidenceInstructions[] = [
       "Open Web Inspector from the Develop menu and select the Network tab.",
       "In the Network tab settings, uncheck Clear when page navigates so the log persists across redirects.",
       "Reproduce the failed sign-in from the start, in that same tab.",
-      "Stay on the error page and export the network log as a HAR file from the Network tab, then save the file.",
+      "In the Network tab, use the export option if your Safari version has one (Apple's Network tab page does not document HAR export); if you cannot find it, capture with SAML-tracer in Firefox or Chrome instead.",
       FAILED_LOGIN_ID,
     ],
     whatToSend: HAR_WHAT_TO_SEND,

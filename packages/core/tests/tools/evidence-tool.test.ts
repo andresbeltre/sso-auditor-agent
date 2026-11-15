@@ -19,6 +19,12 @@ describe("evidence", () => {
     expect(evidenceFor({ idp: "unknown", browser: "firefox" }).map((e) => e.kind)).toEqual(["saml-tracer", "har-firefox"]);
     expect(evidenceFor({})).toEqual([]);
   });
+  it("evidenceFor unknown idp without browser returns generic captures", () => {
+    expect(evidenceFor({ idp: "unknown" }).map((e) => e.kind)).toEqual(["saml-tracer", "har-chrome"]);
+  });
+  it("every item has a non-empty https sourceUrl", () => {
+    for (const e of EVIDENCE) expect(e.sourceUrl.startsWith("https://")).toBe(true);
+  });
   it("harKindFor defaults to chrome", () => {
     expect(harKindFor()).toBe("har-chrome");
     expect(harKindFor("other")).toBe("har-chrome");

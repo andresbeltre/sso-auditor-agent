@@ -23,7 +23,7 @@ export function evidenceFor(opts: {
   kind?: EvidenceKind | undefined;
   idp?: VendorIdp | "unknown" | undefined;
   browser?: Browser | undefined;
-}):EvidenceInstructions[] {
+}): EvidenceInstructions[] {
   const kinds: EvidenceKind[] = [];
   if (opts.kind) {
     kinds.push(opts.kind);
@@ -31,16 +31,14 @@ export function evidenceFor(opts: {
     const log = IDP_INFO[opts.idp].logEvidence;
     if (log) kinds.push(log);
     kinds.push("saml-tracer", harKindFor(opts.browser));
-  } else if (opts.browser) {
+  } else if (opts.idp === "unknown" || opts.browser) {
+    // IdP unknown (explicitly, or absent with a browser given): generic captures only.
     kinds.push("saml-tracer", harKindFor(opts.browser));
   }
   return kinds.flatMap((k) => EVIDENCE.filter((e) => e.kind === k));
 }
 
-const KINDS: EvidenceKind[] = [
-  "saml-tracer", "har-chrome", "har-firefox", "har-edge", "har-safari",
-  "entra-sign-in-logs", "okta-system-log", "adfs-event-log", "google-audit-log", "ping-logs",
-];
+const KINDS: EvidenceKind[] = EVIDENCE.map((e) => e.kind);
 
 export const COLLECT_EVIDENCE_TOOL: RegisteredTool = {
   definition: {
