@@ -102,5 +102,6 @@ describe.each(["entra", "okta"])("%s audience-mismatch variant", (idp) => {
     const checks = await compare(idp, "saml-response-audience-mismatch.xml");
     const aud = checks.find((c) => c.check.toLowerCase().includes("audience"));
     expect(aud?.passed).toBe(false);
+    expect(checks.filter((c) => c !== aud && !c.passed)).toEqual([]);
   });
 });

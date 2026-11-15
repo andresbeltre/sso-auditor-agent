@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- FIXTURE (synthetic): modeled on Google Workspace SAML response, see https://knowledge.workspace.google.com/admin/apps/sso-assertion-requirements -->
+<!-- FIXTURE (synthetic): modeled on Google Workspace SAML response, see https://support.google.com/a/answer/6330801 (redirects to knowledge.workspace.google.com/admin/apps/sso-assertion-requirements; that page describes the SP side, IdP issuer/SSO URL shape is not from a vendor sample) -->
 <samlp:Response
   xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"
   xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"

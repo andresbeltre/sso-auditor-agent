@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- FIXTURE (synthetic): modeled on PingFederate SAML response, see https://docs.pingidentity.com/pingfederate/ (PingFederate SAML IdP endpoint convention /idp/SSO.saml2) -->
+<!-- FIXTURE (synthetic): modeled on PingFederate SAML response, see https://docs.pingidentity.com/pingfederate/13.1/administrators_reference_guide/help_idp_protocol_endpoints.html (lists /idp/SSO.saml2 and /idp/SLO.saml2; the rest of the shape is not from a vendor sample) -->
 <samlp:Response
   xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"
   xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"

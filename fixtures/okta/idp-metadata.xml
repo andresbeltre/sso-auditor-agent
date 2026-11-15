@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- FIXTURE (synthetic): modeled on Okta IdP metadata, see https://developer.okta.com/docs/concepts/saml/ -->
+<!-- FIXTURE (synthetic): modeled on Okta IdP metadata, see https://developer.okta.com/docs/concepts/saml/ (concept page only; issuer http://www.okta.com/exk... and SSO URL shape are not from a vendor sample) -->
 <md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" entityID="http://www.okta.com/exk4fakeidp7TestAB5d7">
   <md:IDPSSODescriptor WantAuthnRequestsSigned="false" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
     <md:KeyDescriptor use="signing">
