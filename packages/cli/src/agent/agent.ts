@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { detectInputType, TOOL_DEFINITIONS, executeTool, AUDIT_METHOD } from "@sso-auditor/core";
 import type { DiagnosisReport } from "@sso-auditor/core";
+import { contentForResend } from "./fallback.js";
 import { toAnthropicTools } from "./tools.js";
 import type { AgentInput, AgentState, ToolCall } from "./types.js";
 
@@ -12,6 +13,23 @@ const EFFORT_LEVELS: readonly Effort[] = ["low", "medium", "high", "xhigh", "max
 const envEffort = process.env["ANTHROPIC_EFFORT"] as Effort | undefined;
 // Default "medium" (Opus 5.5's own default), set explicitly so it doesn't change with the model.
 const EFFORT: Effort = envEffort && EFFORT_LEVELS.includes(envEffort) ? envEffort : "medium";
+if (envEffort && EFFORT !== envEffort) {
+  console.warn(
+    `Ignoring invalid ANTHROPIC_EFFORT "${envEffort}" (expected one of ${EFFORT_LEVELS.join(", ")}); using "${EFFORT}".`
+  );
+}
+
+/** Stop reasons where output was cut off, so tool inputs in the turn may be truncated. */
+const CUT_OFF_STOP_REASONS: ReadonlySet<string> = new Set(["max_tokens", "model_context_window_exceeded"]);
+
+/**
+ * BetaMessageStream rejects with a plain AnthropicError (not an APIError) when the
+ * model's streamed tool input isn't valid JSON. That is worth one retry; API errors
+ * already get the SDK's own retries, so they're rethrown.
+ */
+function isToolJsonParseError(err: unknown): boolean {
+  return err instanceof Anthropic.AnthropicError && !(err instanceof Anthropic.APIError);
+}
 
 // Thinking counts toward max_tokens, so leave room for it as well as the report.
 const MAX_TOKENS = 64000;
@@ -91,6 +109,8 @@ export async function runAgent(
     report: null,
   };
 
+  let cutOff = false;
+
   while (state.iterations < MAX_ITERATIONS) {
     state.iterations++;
     callbacks.onIteration?.(state.iterations);
@@ -99,19 +119,28 @@ export async function runAgent(
     // Streamed so long thinking + large tool inputs don't hit HTTP timeouts.
     // Server-side fallbacks re-run the request on another model if a safety
     // classifier declines it (SSO/security material can trip the cyber filter).
-    const response = await client.beta.messages
-      .stream({
-        model: MODEL,
-        max_tokens: MAX_TOKENS,
-        thinking: { type: "adaptive", display: "summarized" },
-        output_config: { effort: EFFORT },
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        system: AUDIT_METHOD,
-        tools: toAnthropicTools(TOOL_DEFINITIONS),
-        messages: state.messages,
-      })
-      .finalMessage();
+    const callClaude = () =>
+      client.beta.messages
+        .stream({
+          model: MODEL,
+          max_tokens: MAX_TOKENS,
+          thinking: { type: "adaptive", display: "summarized" },
+          output_config: { effort: EFFORT },
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          system: AUDIT_METHOD,
+          tools: toAnthropicTools(TOOL_DEFINITIONS),
+          messages: state.messages,
+        })
+        .finalMessage();
+
+    let response: Anthropic.Beta.BetaMessage;
+    try {
+      response = await callClaude();
+    } catch (err) {
+      if (!isToolJsonParseError(err)) throw err;
+      response = await callClaude(); // one retry; a second failure propagates
+    }
 
     // Emit reasoning summaries and any interim text
     for (const block of response.content) {
@@ -137,14 +166,21 @@ export async function runAgent(
       break;
     }
 
-    // Add the full assistant turn (thinking blocks included, unmodified) to history
-    state.messages.push({ role: "assistant", content: response.content });
+    // Add the assistant turn to history. Without a fallback block it is sent back
+    // unmodified (thinking included); after a fallback, the declined model's
+    // thinking and tool calls are left out (see contentForResend).
+    const content = contentForResend(response.content);
+    state.messages.push({ role: "assistant", content });
 
     // Output was cut off: any tool input in this turn may be truncated, so don't run it.
-    if (response.stop_reason === "max_tokens") break;
+    if (response.stop_reason !== null && CUT_OFF_STOP_REASONS.has(response.stop_reason)) {
+      cutOff = true;
+      break;
+    }
 
-    // Extract tool_use blocks from this response
-    const toolUseBlocks = response.content.filter(
+    // Extract tool_use blocks from the content being sent back, so every
+    // tool_result pairs with a tool_use in history.
+    const toolUseBlocks = content.filter(
       (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use"
     );
 
@@ -201,9 +237,11 @@ export async function runAgent(
   // ── Fallback if agent never called generate_diagnosis_report ─────────────
   if (!state.report) {
     state.report = {
-      summary:
-        "The agent completed analysis but did not generate a structured report. " +
-        "Review the tool call log for findings.",
+      summary: cutOff
+        ? "The model's output was cut off before a report was produced. " +
+          "Review the tool call log for partial findings, or retry with a smaller input."
+        : "The agent completed analysis but did not generate a structured report. " +
+          "Review the tool call log for findings.",
       protocol: "unknown",
       issues: [],
       toolCallsUsed: state.toolCalls.map((c) => c.name),
