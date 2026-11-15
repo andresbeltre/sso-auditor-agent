@@ -1,4 +1,4 @@
-import type { Severity, AffectedSystem } from "../agent/types.js";
+import type { Severity, AffectedSystem } from "../types.js";
 
 export interface ErrorCodeInfo {
   protocol: "saml" | "oidc" | "both";

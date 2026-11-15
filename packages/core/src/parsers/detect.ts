@@ -1,4 +1,4 @@
-import type { InputType } from "../agent/types.js";
+import type { InputType } from "../types.js";
 
 /**
  * Heuristically detect the type of an SSO artifact from raw string input.

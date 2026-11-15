@@ -1,0 +1,25 @@
+import { describe, it, expect } from "vitest";
+import { TOOL_DEFINITIONS, executeTool, AUDIT_METHOD } from "../src/index.js";
+
+describe("tool registry", () => {
+  it("exposes the same 10 tools as before the split", () => {
+    expect(TOOL_DEFINITIONS.map((t) => t.name)).toEqual([
+      "decode_saml_assertion", "parse_saml_response", "validate_saml_conditions",
+      "parse_idp_metadata", "parse_sp_metadata", "compare_metadata",
+      "decode_jwt", "validate_oidc_claims", "lookup_error_code", "generate_diagnosis_report",
+    ]);
+  });
+  it("keeps definitions provider-neutral", () => {
+    for (const t of TOOL_DEFINITIONS) expect(t).not.toHaveProperty("eager_input_streaming");
+  });
+  it("validates input before running a handler", async () => {
+    expect(await executeTool("lookup_error_code", {})).toEqual({
+      success: false, error: 'INVALID_INPUT: Missing required field "code" for "lookup_error_code".',
+    });
+    const ok = await executeTool("lookup_error_code", { code: "AADSTS50105" });
+    expect(ok.success).toBe(true);
+  });
+  it("exports the audit method text", () => {
+    expect(AUDIT_METHOD).toContain("## ANALYSIS METHODOLOGY");
+  });
+});

@@ -6,3 +6,4 @@ dist/
 
 # Don't commit real SAML assertions or tokens (may contain PII)
 fixtures/real/
+*.tsbuildinfo

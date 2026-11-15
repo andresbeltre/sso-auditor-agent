@@ -1,0 +1,21 @@
+{
+  "name": "@sso-auditor/core",
+  "version": "0.1.0",
+  "description": "SSO/SAML/OIDC parsers, validators and audit tools (provider-neutral, no AI or CLI dependencies)",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.5.3"
+  }
+}

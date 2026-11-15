@@ -1,5 +1,5 @@
 import { lookupErrorCode } from "../validators/error-codes.js";
-import type { DiagnosisIssue, DiagnosisReport, AffectedSystem, Severity } from "../agent/types.js";
+import type { DiagnosisIssue, DiagnosisReport, AffectedSystem, Severity } from "../types.js";
 import type { ToolResult } from "./types.js";
 
 export function handleLookupErrorCode(input: Record<string, unknown>): ToolResult {

@@ -6,7 +6,7 @@ import { parseSamlXml, decodeBase64Saml } from "../../src/parsers/saml.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) =>
-  readFileSync(resolve(__dirname, "../../fixtures", name), "utf-8");
+  readFileSync(resolve(__dirname, "../../../../fixtures", name), "utf-8");
 
 describe("parseSamlXml — valid response", () => {
   const result = parseSamlXml(fixture("saml-response-valid.xml"));

@@ -6,7 +6,7 @@ import { parseIdpMetadata, parseSpMetadata } from "../../src/parsers/metadata.js
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) =>
-  readFileSync(resolve(__dirname, "../../fixtures", name), "utf-8");
+  readFileSync(resolve(__dirname, "../../../../fixtures", name), "utf-8");
 
 describe("parseIdpMetadata", () => {
   const result = parseIdpMetadata(fixture("idp-metadata.xml"));

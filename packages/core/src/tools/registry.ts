@@ -1,11 +1,10 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { handleDecodeSamlAssertion, handleParseSamlResponse, handleValidateSamlConditions } from "./saml-tools.js";
 import { handleParseIdpMetadata, handleParseSpMetadata, handleCompareMetadata } from "./metadata-tools.js";
 import { handleDecodeJwt, handleValidateOidcClaims } from "./oidc-tools.js";
 import { handleLookupErrorCode, handleGenerateDiagnosisReport } from "./report-tool.js";
-import type { ToolResult } from "./types.js";
+import type { ToolResult, ToolDefinition } from "./types.js";
 
-export type { ToolResult };
+export type { ToolResult, ToolDefinition };
 
 // ── Handler dispatch map ──────────────────────────────────────────────────────
 
@@ -24,9 +23,9 @@ const HANDLERS: Record<string, ToolHandler> = {
   generate_diagnosis_report: handleGenerateDiagnosisReport,
 };
 
-// ── Tool definitions (Claude tool-use schema) ─────────────────────────────────
+// ── Tool definitions (provider-neutral tool-use schema) ─────────────────────────────────
 
-const BASE_TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = [
+export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "decode_saml_assertion",
     description:
@@ -215,14 +214,6 @@ const BASE_TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = [
     },
   },
 ];
-
-// Inputs carry whole XML documents and tokens, so they stream as they are
-// generated (eager_input_streaming). The API then skips validating them, so
-// validateToolInput() below checks every input before a handler runs.
-export const TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = BASE_TOOL_DEFINITIONS.map((tool) => ({
-  ...tool,
-  eager_input_streaming: true,
-}));
 
 // ── Input validation ──────────────────────────────────────────────────────────
 

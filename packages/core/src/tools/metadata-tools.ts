@@ -1,5 +1,5 @@
 import { parseIdpMetadata, parseSpMetadata } from "../parsers/metadata.js";
-import type { Severity } from "../agent/types.js";
+import type { Severity } from "../types.js";
 import type { ToolResult } from "./types.js";
 
 export function handleParseIdpMetadata(input: Record<string, unknown>): ToolResult {
