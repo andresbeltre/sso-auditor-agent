@@ -10,12 +10,11 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
-    "demo:broken": "npm run demo:broken -w @sso-auditor/cli",
-    "demo:expired": "npm run demo:expired -w @sso-auditor/cli",
-    "demo:error": "npm run demo:error -w @sso-auditor/cli"
+    "demo:broken": "tsx packages/cli/src/index.ts audit -i fixtures/saml-response-broken.xml --idp-metadata fixtures/idp-metadata.xml --sp-metadata fixtures/sp-metadata.xml",
+    "demo:expired": "tsx packages/cli/src/index.ts audit -i fixtures/saml-response-expired.xml",
+    "demo:error": "tsx packages/cli/src/index.ts audit --text AADSTS50105"
   },
   "devDependencies": {
-    "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^22.13.10",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",

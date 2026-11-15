@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type Anthropic from "@anthropic-ai/sdk";
+import { AUDIT_METHOD } from "@sso-auditor/core";
 import { runAgent, type AgentClient } from "../src/agent/agent.js";
 
 type Params = Parameters<AgentClient["beta"]["messages"]["stream"]>[0];
@@ -34,6 +35,7 @@ describe("runAgent", () => {
     expect(state.report?.toolCallsUsed).toEqual(["lookup_error_code", "generate_diagnosis_report"]);
     const p = client.calls[0]!;
     expect(p.model).toBe("claude-opus-5-5");
+    expect(p.system).toBe(AUDIT_METHOD);
     expect(p.max_tokens).toBe(64000);
     expect(p.output_config).toEqual({ effort: "medium" });
     expect(p.thinking).toEqual({ type: "adaptive", display: "summarized" });

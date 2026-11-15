@@ -6,16 +6,15 @@
   "bin": {
     "sso-auditor": "./dist/index.js"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0"
   },
   "scripts": {
-    "dev": "tsx src/index.ts",
-    "demo:broken": "tsx src/index.ts audit -i ../../fixtures/saml-response-broken.xml --idp-metadata ../../fixtures/idp-metadata.xml --sp-metadata ../../fixtures/sp-metadata.xml",
-    "demo:expired": "tsx src/index.ts audit -i ../../fixtures/saml-response-expired.xml",
-    "demo:error": "tsx src/index.ts audit --text AADSTS50105"
+    "dev": "tsx src/index.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
