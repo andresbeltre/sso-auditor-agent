@@ -7,12 +7,9 @@ const CERTS = `${L}/troubleshooting/ad-fs-tshoot-certs`;
 const LOOP = `${L}/troubleshooting/ad-fs-tshoot-loop`;
 const AZURE = `${L}/troubleshooting/ad-fs-tshoot-azure`;
 const LOGGING = `${L}/troubleshooting/ad-fs-tshoot-logging`;
-const IDPINIT = `${L}/troubleshooting/ad-fs-tshoot-initiatedsignon`;
 const ACS =
   "https://learn.microsoft.com/en-us/archive/technet-wiki/4039.ad-fs-2-0-troubleshooting-the-request-specified-an-assertion-consumer-service-url-that-is-not-configured-on-the-relying-party";
 const RPT_CMDLET = "https://learn.microsoft.com/en-us/powershell/module/adfs/set-adfsrelyingpartytrust?view=windowsserver2025-ps";
-const QA_7065 = "https://learn.microsoft.com/en-us/answers/questions/885380/error-details-msis7065-there-are-no-registered-pro";
-const QA_7007 = "https://learn.microsoft.com/en-us/answers/questions/2197171/msis7007-the-requested-relying-party-trust-urn-fed";
 
 const CERT_CHAIN_CAUSES = [
   "The certificate was revoked.",
@@ -36,7 +33,6 @@ export const ADFS_ENTRIES: CatalogEntry[] = [
     ],
     causes: [
       "The application (relying party) sends an AuthnRequest with an AssertionConsumerService URL that does not match the value configured on the relying party trust in AD FS (Event 261 in the AD FS Admin log).",
-      "MSIS7012 is a wrapper; other causes exist. The accompanying event (261 here) tells which one applies.",
     ],
     fixSide: "idp-or-sp",
     severity: "HIGH",
@@ -105,82 +101,6 @@ export const ADFS_ENTRIES: CatalogEntry[] = [
     evidenceIfUnsolved: ["adfs-event-log", "saml-tracer"],
     sourceUrl: LOOP,
     verification: "vendor-docs",
-  },
-  {
-    code: "MSIS7007",
-    codeKind: "vendor-code",
-    idp: "adfs",
-    protocol: "both",
-    title: "Requested relying party trust is unspecified or unsupported",
-    description:
-      "AD FS has no relying party trust matching the identifier in the request, or the user may not access it. Error text: \"The requested relying party trust '...' is unspecified or unsupported. If a relying party trust was specified, it is possible that you do not have permission to access the trust relying party.\"",
-    messagePatterns: ["is unspecified or unsupported", "do not have permission to access the trust relying party", "msis7007"],
-    causes: [
-      "The relying party identifier in the request (WS-Fed wtrealm, SAML Issuer, or OAuth resource) does not match the Identifier of any relying party trust (typo or missing trust).",
-      "The relying party trust exists but the user does not have permission to access it (per the error text).",
-    ],
-    fixSide: "idp-or-sp",
-    severity: "HIGH",
-    fixSteps: [
-      {
-        side: "idp",
-        action:
-          "On the primary AD FS server run Get-AdfsRelyingPartyTrust RPName and compare $rp.Identifier with the identifier the application sends (WS-Fed wtrealm, SAML Issuer, or OAuth resource). Correct whichever side has the mismatch.",
-        pathConfirmed: true,
-        sourceUrl: SSO,
-      },
-      {
-        side: "idp",
-        action:
-          "If the identifiers match, check the relying party's authorization settings for the affected user (Get-AdfsRelyingPartyTrust -TargetName <trust> shows IssuanceAuthorizationRules).",
-        pathConfirmed: true,
-        sourceUrl: SSO,
-      },
-    ],
-    solvableFromScreenshot: true,
-    evidenceIfUnsolved: ["adfs-event-log", "saml-tracer"],
-    sourceUrl: QA_7007,
-    verification: "vendor-docs",
-    unconfirmed:
-      "The MSIS7007 error text is quoted from a Microsoft Q&A thread (not product documentation), which has no confirmed fix; the fix steps come from the AD FS SSO troubleshooting article's relying-party identifier check.",
-  },
-  {
-    code: "MSIS7065",
-    codeKind: "vendor-code",
-    idp: "adfs",
-    protocol: "both",
-    title: "No registered protocol handlers on the requested path",
-    description:
-      "Error text: \"There are no registered protocol handlers on path /adfs/ls/ to process the incoming request.\" A Microsoft moderator states that opening /adfs/ls/ directly with a plain GET and no request produces this message normally; if the page was reached through an application redirect, the cause is more likely application configuration.",
-    messagePatterns: ["there are no registered protocol handlers on path", "msis7065"],
-    causes: [
-      "The URL was opened directly (plain GET, no sign-in request parameters), so there is nothing for AD FS to handle.",
-      "An application redirected the user to AD FS with a request AD FS cannot handle (application configuration problem).",
-    ],
-    fixSide: "idp-or-sp",
-    severity: "MEDIUM",
-    fixSteps: [
-      {
-        side: "user",
-        action:
-          "If the URL was opened by hand, start from the application or from the IdP-initiated sign-in page (https://<federation service>/adfs/ls/idpinitiatedsignon.aspx) instead of /adfs/ls/. That page is disabled by default; an admin enables it with Set-AdfsProperties -EnableIdpInitiatedSignonPage $true.",
-        pathConfirmed: true,
-        sourceUrl: IDPINIT,
-      },
-      {
-        side: "sp",
-        action:
-          "If an application redirect produced the error, capture the request (SAML tracer or Fiddler) and compare it with the expected WS-Fed, SAML or OAuth request format and the relying party settings (see the Event 364 entry).",
-        pathConfirmed: true,
-        sourceUrl: SSO,
-      },
-    ],
-    solvableFromScreenshot: false,
-    evidenceIfUnsolved: ["saml-tracer", "adfs-event-log"],
-    sourceUrl: QA_7065,
-    verification: "vendor-docs",
-    unconfirmed:
-      "Source is a Microsoft Q&A thread (moderator answer), not product documentation; no vendor doc page defining MSIS7065 was found.",
   },
   {
     code: "MSIS5015",
@@ -256,7 +176,7 @@ export const ADFS_ENTRIES: CatalogEntry[] = [
       "Event 364 (\"Encountered error during federation passive request.\") in the AD FS Admin log is a wrapper; the MSIS code in the exception details identifies the real cause (for example MSIS7012, MSIS5015, MSIS9224).",
     messagePatterns: ["encountered error during federation passive request"],
     causes: [
-      "Depends on the exception: relying party or client mismatch (identifier, client ID, redirect URI), token binding, ACS URL mismatch, and others.",
+      "Depends on the exception text: the sources show an ACS URL mismatch (MSIS7012), token binding (MSIS5015) and an OAuth redirect_uri mismatch (MSIS9224).",
     ],
     fixSide: "idp-or-sp",
     severity: "MEDIUM",
@@ -276,13 +196,20 @@ export const ADFS_ENTRIES: CatalogEntry[] = [
         pathConfirmed: true,
         sourceUrl: SSO,
       },
+      {
+        side: "idp",
+        action:
+          "If the exception contains MSIS5015 (token binding) or MSIS9224 (OAuth redirect_uri), use that code's entry; the FAQ lists both as causes of Event 364.",
+        pathConfirmed: true,
+        sourceUrl: FAQ,
+      },
     ],
     solvableFromScreenshot: false,
     evidenceIfUnsolved: ["adfs-event-log", "saml-tracer"],
-    sourceUrl: FAQ,
+    sourceUrl: ACS,
     verification: "vendor-docs",
     unconfirmed:
-      "The generic event text comes from the archived ACS article; the FAQ documents only the MSIS5015 and MSIS9224 causes for Event 364.",
+      "Generic event text is from an archived AD FS 2.0 article; the FAQ documents only the MSIS5015 and MSIS9224 causes for Event 364.",
   },
   {
     code: "Event 441",
@@ -337,7 +264,7 @@ export const ADFS_ENTRIES: CatalogEntry[] = [
         pathConfirmed: true,
       },
     ],
-    solvableFromScreenshot: true,
+    solvableFromScreenshot: false,
     evidenceIfUnsolved: ["adfs-event-log"],
     sourceUrl: CERTS,
     verification: "vendor-docs",
@@ -511,7 +438,7 @@ export const ADFS_ENTRIES: CatalogEntry[] = [
         pathConfirmed: true,
       },
     ],
-    solvableFromScreenshot: true,
+    solvableFromScreenshot: false,
     evidenceIfUnsolved: ["saml-tracer", "adfs-event-log"],
     sourceUrl: AZURE,
     verification: "vendor-docs",

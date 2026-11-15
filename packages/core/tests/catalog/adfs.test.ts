@@ -10,7 +10,7 @@ describe("ADFS catalog", () => {
   });
 
   it.each([
-    "MSIS7012", "MSIS7042", "MSIS7007", "MSIS7065", "MSIS5015", "MSIS9224",
+    "MSIS7012", "MSIS7042", "MSIS5015", "MSIS9224",
     "Event 364", "Event 441", "Event 249", "Event 315", "Event 316", "Event 385", "Event 387", "Event 389",
   ])("finds %s first for adfs", (code) => {
     expect(findEntries(code, "adfs")[0]!.code).toBe(code);
@@ -36,5 +36,21 @@ describe("ADFS catalog", () => {
   it("matches loop detection text", () => {
     const text = "MSIS7042: The same client browser session has made '6' requests in the last '20' seconds. Contact your administrator for details.";
     expect(matchMessage(text, "adfs")[0]!.code).toBe("MSIS7042");
+  });
+
+  it("ranks MSIS5015's own message text first, even with the Event 364 wrapper text", () => {
+    const text =
+      "Encountered error during federation passive request. Microsoft.IdentityServer.AuthenticationFailedException: MSIS5015: Authentication of the presented token failed. Token Binding claim in token must match the binding provided by the channel.";
+    expect(matchMessage(text, "adfs")[0]!.code).toBe("MSIS5015");
+  });
+
+  it("matches Event 249 and Event 385 message text", () => {
+    expect(matchMessage("A certificate couldn't be found in the certificate store. In certificate rollover scenarios, this can potentially cause a failure", "adfs")[0]!.code).toBe("Event 249");
+    expect(matchMessage("AD FS detected that one or more certificates in the AD FS configuration database needs to be updated manually.", "adfs")[0]!.code).toBe("Event 385");
+  });
+
+  it("no longer carries Q&A-sourced entries", () => {
+    expect(findEntries("MSIS7007", "adfs")).toEqual([]);
+    expect(findEntries("MSIS7065", "adfs")).toEqual([]);
   });
 });
