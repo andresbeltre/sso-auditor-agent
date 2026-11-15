@@ -13,6 +13,16 @@ describe("tool registry", () => {
       "decode_jwt", "validate_oidc_claims", "lookup_error_code", "generate_diagnosis_report",
     ]);
   });
+  it("exposes the 10 original tools followed by module tools", () => {
+    expect(TOOL_DEFINITIONS.map((t) => t.name)).toEqual([
+      "decode_saml_assertion", "parse_saml_response", "validate_saml_conditions",
+      "parse_idp_metadata", "parse_sp_metadata", "compare_metadata",
+      "decode_jwt", "validate_oidc_claims", "lookup_error_code", "generate_diagnosis_report",
+      "load_artifact", "check_identity_values",
+      "triage_error", "collect_evidence_instructions",
+    ]);
+    expect(TOOL_NAMES).toEqual(TOOL_DEFINITIONS.map((t) => t.name));
+  });
   it("keeps definitions provider-neutral", () => {
     for (const t of TOOL_DEFINITIONS) expect(t).not.toHaveProperty("eager_input_streaming");
   });
@@ -25,5 +35,7 @@ describe("tool registry", () => {
   });
   it("exports the audit method text", () => {
     expect(AUDIT_METHOD).toContain("## ANALYSIS METHODOLOGY");
+    expect(AUDIT_METHOD).toContain("triage_error");
+    expect(AUDIT_METHOD).toContain("collect_evidence_instructions");
   });
 });

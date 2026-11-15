@@ -39,14 +39,14 @@ describe("mcp prompts", () => {
     expect(audit?.arguments?.find((a) => a.name === "paths")?.required).toBe(true);
   });
 
-  it("triage prompt includes details and lookup_error_code", async () => {
+  it("triage prompt includes details and triage_error", async () => {
     const result = await client.getPrompt({
       name: "triage_screenshot",
       arguments: { details: "AADSTS50105 on login.microsoftonline.com" },
     });
     const text = textOf(result);
     expect(text).toContain("AADSTS50105");
-    expect(text).toContain("lookup_error_code");
+    expect(text).toContain("triage_error");
     expect(text).toContain("crop");
   });
 

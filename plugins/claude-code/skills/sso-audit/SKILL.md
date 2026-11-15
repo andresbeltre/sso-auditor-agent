@@ -37,6 +37,13 @@ You use tools to extract data, then reason about what's wrong.
 
 Follow this sequence based on input type:
 
+### Screenshot or error page (most common start)
+1. Read from the screenshot: error code, error message, host/URL, correlation or request ID, timestamp, and which IdP it is.
+2. Call triage_error with those facts.
+3. If solvableNow is true: report the cause, who fixes it (fixSide) and the fix steps verbatim with their verification label, then generate_diagnosis_report.
+4. If solvableNow is false: give the user the nextEvidence steps (call collect_evidence_instructions for other browsers or logs) and stop until they return with it.
+Screenshots are not masked: suggest cropping to the error box before sharing.
+
 ### SAML base64 input
 1. decode_saml_assertion → get XML
 2. parse_saml_response → get structured data
@@ -56,7 +63,7 @@ Follow this sequence based on input type:
 3. generate_diagnosis_report
 
 ### Error code input
-1. lookup_error_code → get description + causes
+1. triage_error (with error_code) or lookup_error_code → get description + causes
 2. generate_diagnosis_report
 
 ### IdP or SP metadata input
@@ -125,4 +132,7 @@ Write remediation steps as specific, actionable instructions:
 - Good: "In Okta: go to Applications → [App Name] → SAML Settings → Audience URI (SP Entity ID) and set it to exactly: https://your-sp.example.com"
 
 Always specify WHERE to make the change (which admin console, which menu path) when possible.
+- Use catalog fix steps verbatim.
+- Never invent menu paths.
+- If a step is marked unconfirmed, say so.
 <!-- END AUDIT_METHOD -->

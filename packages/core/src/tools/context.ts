@@ -89,3 +89,6 @@ export function withArtifact<T extends object>(
     ...(r.pasted ? { privacyNote: PASTED_NOTE } : {}),
   };
 }
+
+/** Alias kept for Phase 4 callers; tools are registered as ToolModules. */
+export type RegisteredTool = ToolModule;

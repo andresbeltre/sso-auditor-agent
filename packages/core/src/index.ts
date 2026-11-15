@@ -11,7 +11,17 @@ export { decodeJwt } from "./parsers/jwt.js";
 export type { JwtHeader, JwtPayload, DecodedJwt } from "./parsers/jwt.js";
 export { validateTimeConditions } from "./validators/time.js";
 export type { TimeValidationResult } from "./validators/time.js";
-export { lookupErrorCode, listKnownCodes } from "./validators/error-codes.js";
+export { lookupErrorCode, listKnownCodes, toErrorCodeInfo } from "./validators/error-codes.js";
+export type {
+  IdpId, VendorIdp, Protocol, FixSide, Verification, CodeKind, EvidenceKind,
+  FixStep, CatalogEntry, IdpInfo, EvidenceInstructions,
+} from "./catalog/types.js";
+export { OFFICIAL_SOURCE_HOSTS } from "./catalog/types.js";
+export {
+  CATALOG, IDP_INFO, EVIDENCE, findEntries, extractErrorCodes, matchMessage, detectIdp, getEvidence,
+} from "./catalog/index.js";
+export { listCoverage } from "./catalog/coverage.js";
+export type { CoverageEntry, IdpCoverage, CoverageReport } from "./catalog/coverage.js";
 export type { ErrorCodeInfo } from "./validators/error-codes.js";
 export { createSession, getDefaultSession, resetDefaultSession, AuditSession } from "./session.js";
 export type { SessionOptions } from "./session.js";
@@ -23,3 +33,8 @@ export type { MaskKind } from "./masking/masker.js";
 export type { ExecuteToolOptions } from "./tools/registry.js";
 export type { ToolContext, ToolModule, ToolHandler } from "./tools/context.js";
 export { PASTED_NOTE } from "./tools/context.js";
+export type { RegisteredTool } from "./tools/context.js";
+export { evidenceFor, harKindFor, COLLECT_EVIDENCE_TOOL } from "./tools/evidence-tool.js";
+export type { Browser } from "./tools/evidence-tool.js";
+export { triageError, TRIAGE_ERROR_TOOL } from "./tools/triage-tool.js";
+export type { TriageFacts, TriageResult } from "./tools/triage-tool.js";

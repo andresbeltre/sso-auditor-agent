@@ -124,6 +124,15 @@ describe("privacy leak test", () => {
 
     await call("validate_saml_conditions", { notBefore: FREE, notOnOrAfter: FREE });
     await call("lookup_error_code", { code: FREE });
+    await call("triage_error", {
+      error_code: "AADSTS50105",
+      message_text: FREE,
+      url: "https://login.microsoftonline.com/Jane.Doe@contoso.com",
+      correlation_id: "Jane.Doe@contoso.com",
+      timestamp: FREE,
+    });
+    await call("triage_error", { message_text: FREE });
+    await call("collect_evidence_instructions", { idp: "entra", browser: "chrome" });
     await call("compare_metadata", {
       idpEntityId: FREE,
       spEntityId: "Jane.Doe@contoso.com",

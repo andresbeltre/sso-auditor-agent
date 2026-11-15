@@ -4,6 +4,8 @@ import { handleDecodeJwt, handleValidateOidcClaims } from "./oidc-tools.js";
 import { handleLookupErrorCode, handleGenerateDiagnosisReport } from "./report-tool.js";
 import { loadArtifactTool } from "./load-artifact.js";
 import { checkIdentityValuesTool } from "./check-identity-values.js";
+import { COLLECT_EVIDENCE_TOOL } from "./evidence-tool.js";
+import { TRIAGE_ERROR_TOOL } from "./triage-tool.js";
 import { ARTIFACT_INPUT_PROPERTIES, type ToolHandler, type ToolModule } from "./context.js";
 import { getDefaultSession, type AuditSession } from "../session.js";
 import type { ToolResult, ToolDefinition } from "./types.js";
@@ -12,10 +14,13 @@ export type { ToolResult, ToolDefinition };
 
 // ── Handler dispatch map ──────────────────────────────────────────────────────
 
-// One line per new tool module (each lives in its own file).
+// One line per tool module (each lives in its own file); their definitions are
+// appended after the built-in ones, and their results are masked in executeTool.
 const TOOL_MODULES: ToolModule[] = [
   loadArtifactTool,
   checkIdentityValuesTool,
+  TRIAGE_ERROR_TOOL,
+  COLLECT_EVIDENCE_TOOL,
 ];
 
 const HANDLERS: Record<string, ToolHandler> = {
@@ -175,13 +180,18 @@ const BASE_DEFINITIONS: ToolDefinition[] = [
   {
     name: "lookup_error_code",
     description:
-      "Look up a known SSO error code (Azure AD AADSTS codes, Okta errors, SAML status codes) and return its description, common causes, and remediation steps.",
+      "Look up a known SSO error code (Entra ID AADSTS codes, Okta, Google Workspace, AD FS and Ping error codes, and SAML status URNs) and return its description, common causes, and remediation steps.",
     input_schema: {
       type: "object",
       properties: {
         code: {
           type: "string",
-          description: "The error code to look up (e.g. 'AADSTS50105', 'invalid_audience', 'urn:oasis:names:tc:SAML:2.0:status:AuthnFailed')",
+          description: "The error code to look up (e.g. 'AADSTS50105', 'urn:oasis:names:tc:SAML:2.0:status:AuthnFailed')",
+        },
+        idp: {
+          type: "string",
+          enum: ["entra", "okta", "google", "adfs", "ping"],
+          description: "The identity provider that showed the error, if known. Standard OAuth codes such as invalid_client are used by several IdPs; pass this to get that IdP's entry first.",
         },
       },
       required: ["code"],
