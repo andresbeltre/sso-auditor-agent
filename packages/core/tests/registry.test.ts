@@ -2,11 +2,12 @@ import { describe, it, expect } from "vitest";
 import { TOOL_DEFINITIONS, executeTool, AUDIT_METHOD } from "../src/index.js";
 
 describe("tool registry", () => {
-  it("exposes the same 10 tools as before the split", () => {
+  it("exposes the 10 original tools followed by module tools", () => {
     expect(TOOL_DEFINITIONS.map((t) => t.name)).toEqual([
       "decode_saml_assertion", "parse_saml_response", "validate_saml_conditions",
       "parse_idp_metadata", "parse_sp_metadata", "compare_metadata",
       "decode_jwt", "validate_oidc_claims", "lookup_error_code", "generate_diagnosis_report",
+      "collect_evidence_instructions",
     ]);
   });
   it("keeps definitions provider-neutral", () => {

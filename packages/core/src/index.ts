@@ -23,3 +23,6 @@ export {
 export { listCoverage } from "./catalog/coverage.js";
 export type { CoverageEntry, IdpCoverage, CoverageReport } from "./catalog/coverage.js";
 export type { ErrorCodeInfo } from "./validators/error-codes.js";
+export type { RegisteredTool, ToolHandler } from "./tools/types.js";
+export { evidenceFor, harKindFor, COLLECT_EVIDENCE_TOOL } from "./tools/evidence-tool.js";
+export type { Browser } from "./tools/evidence-tool.js";

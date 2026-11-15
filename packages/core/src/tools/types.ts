@@ -13,3 +13,12 @@ export interface ToolDefinition {
     required?: string[];
   };
 }
+
+/** A tool handler: receives validated input, returns a ToolResult. */
+export type ToolHandler = (input: Record<string, unknown>) => ToolResult | Promise<ToolResult>;
+
+/** A tool packaged as its definition plus handler; registered with one line in registry.ts. */
+export interface RegisteredTool {
+  definition: ToolDefinition;
+  handler: ToolHandler;
+}

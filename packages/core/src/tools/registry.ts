@@ -2,13 +2,17 @@ import { handleDecodeSamlAssertion, handleParseSamlResponse, handleValidateSamlC
 import { handleParseIdpMetadata, handleParseSpMetadata, handleCompareMetadata } from "./metadata-tools.js";
 import { handleDecodeJwt, handleValidateOidcClaims } from "./oidc-tools.js";
 import { handleLookupErrorCode, handleGenerateDiagnosisReport } from "./report-tool.js";
-import type { ToolResult, ToolDefinition } from "./types.js";
+import { COLLECT_EVIDENCE_TOOL } from "./evidence-tool.js";
+import type { ToolResult, ToolDefinition, ToolHandler, RegisteredTool } from "./types.js";
 
 export type { ToolResult, ToolDefinition };
 
 // ── Handler dispatch map ──────────────────────────────────────────────────────
 
-type ToolHandler = (input: Record<string, unknown>) => ToolResult | Promise<ToolResult>;
+// One line per module tool; their definitions are appended after the built-in ones.
+const MODULE_TOOLS: RegisteredTool[] = [
+  COLLECT_EVIDENCE_TOOL,
+];
 
 const HANDLERS: Record<string, ToolHandler> = {
   decode_saml_assertion:     handleDecodeSamlAssertion,
@@ -21,6 +25,7 @@ const HANDLERS: Record<string, ToolHandler> = {
   validate_oidc_claims:      handleValidateOidcClaims,
   lookup_error_code:         handleLookupErrorCode,
   generate_diagnosis_report: handleGenerateDiagnosisReport,
+  ...Object.fromEntries(MODULE_TOOLS.map((t) => [t.definition.name, t.handler])),
 };
 
 // ── Tool definitions (provider-neutral tool-use schema) ─────────────────────────────────
@@ -213,6 +218,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       required: ["summary", "protocol", "issues"],
     },
   },
+  ...MODULE_TOOLS.map((t) => t.definition),
 ];
 
 // ── Input validation ──────────────────────────────────────────────────────────
