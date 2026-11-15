@@ -11,5 +11,15 @@ export { decodeJwt } from "./parsers/jwt.js";
 export type { JwtHeader, JwtPayload, DecodedJwt } from "./parsers/jwt.js";
 export { validateTimeConditions } from "./validators/time.js";
 export type { TimeValidationResult } from "./validators/time.js";
-export { lookupErrorCode, listKnownCodes } from "./validators/error-codes.js";
+export { lookupErrorCode, listKnownCodes, toErrorCodeInfo } from "./validators/error-codes.js";
+export type {
+  IdpId, VendorIdp, Protocol, FixSide, Verification, CodeKind, EvidenceKind,
+  FixStep, CatalogEntry, IdpInfo, EvidenceInstructions,
+} from "./catalog/types.js";
+export { OFFICIAL_SOURCE_HOSTS } from "./catalog/types.js";
+export {
+  CATALOG, IDP_INFO, EVIDENCE, findEntries, extractErrorCodes, matchMessage, detectIdp, getEvidence,
+} from "./catalog/index.js";
+export { listCoverage } from "./catalog/coverage.js";
+export type { CoverageEntry, IdpCoverage, CoverageReport } from "./catalog/coverage.js";
 export type { ErrorCodeInfo } from "./validators/error-codes.js";

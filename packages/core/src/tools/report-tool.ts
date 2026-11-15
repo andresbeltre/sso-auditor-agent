@@ -21,7 +21,7 @@ export function handleLookupErrorCode(input: Record<string, unknown>): ToolResul
     };
   }
 
-  return { success: true, data: { found: true, code: code.trim(), ...info } };
+  return { success: true, data: { found: true, ...info } };
 }
 
 export function handleGenerateDiagnosisReport(

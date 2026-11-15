@@ -166,13 +166,13 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "lookup_error_code",
     description:
-      "Look up a known SSO error code (Azure AD AADSTS codes, Okta errors, SAML status codes) and return its description, common causes, and remediation steps.",
+      "Look up a known SSO error code (Entra ID AADSTS codes, Okta, Google Workspace, AD FS and Ping error codes, and SAML status URNs) and return its description, common causes, and remediation steps.",
     input_schema: {
       type: "object",
       properties: {
         code: {
           type: "string",
-          description: "The error code to look up (e.g. 'AADSTS50105', 'invalid_audience', 'urn:oasis:names:tc:SAML:2.0:status:AuthnFailed')",
+          description: "The error code to look up (e.g. 'AADSTS50105', 'urn:oasis:names:tc:SAML:2.0:status:AuthnFailed')",
         },
       },
       required: ["code"],
