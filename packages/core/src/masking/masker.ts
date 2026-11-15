@@ -24,6 +24,19 @@ export const ALWAYS_REMOVED_KEYS: ReadonlySet<string> = new Set([
   "rawtoken",
 ]);
 
+function normalizeKey(k: string): string {
+  return k.toLowerCase().replace(/[-_]/g, "");
+}
+
+/** Normalised (lower-case, no `-` or `_`) form of ALWAYS_REMOVED_KEYS, used for matching. */
+export const ALWAYS_REMOVED_NORMALIZED: ReadonlySet<string> = new Set(
+  [...ALWAYS_REMOVED_KEYS].map(normalizeKey),
+);
+
+export function isAlwaysRemovedKey(key: string): boolean {
+  return ALWAYS_REMOVED_NORMALIZED.has(normalizeKey(key));
+}
+
 export type MaskKind = "user" | "person" | "group" | "role" | "ip" | "phone" | "value";
 export type AttributeClass =
   | "email"
@@ -209,7 +222,7 @@ export class Masker {
     if (value !== null && typeof value === "object" && !(value instanceof Date)) {
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-        out[k] = ALWAYS_REMOVED_KEYS.has(k.toLowerCase()) ? REMOVED : this.deep(v);
+        out[k] = isAlwaysRemovedKey(k) ? REMOVED : this.deep(v);
       }
       return out;
     }

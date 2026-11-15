@@ -5,10 +5,10 @@ const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
 
 // Four dotted octets; not part of a longer dotted number and not an OID.
 const IPV4_RE =
-  /(?<![\d.])(?<!oid:)(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?![\d.])/gi;
+  /(?<![\d.])(?<!oid:)(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?!\d|\.\d)/gi;
 
 // Candidate IPv6: hex groups separated by ":" with optional "::". Validated in the callback.
-const IPV6_RE = /(?<![\w:.])[0-9a-f]{0,4}(?::{1,2}[0-9a-f]{1,4}){1,7}(?::{2})?(?![\w:.])|(?<![\w:.])::(?![\w:.])/gi;
+const IPV6_RE = /(?<![\w:.])[0-9a-f]{0,4}(?::{1,2}[0-9a-f]{1,4}){1,7}(?::{2})?(?![\w:]|\.\w)|(?<![\w:.])::(?![\w:]|\.\w)/gi;
 
 // Leading "+", 8-15 digits in total, optional single separators between digits.
 const PHONE_RE = /(?<![\w+])\+(?:[\s().-]?\d){8,15}(?!\d)/g;

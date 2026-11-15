@@ -27,10 +27,19 @@ export function maskSamlParsed(p: ParsedSamlResponse, m: Masker): ParsedSamlResp
   };
 }
 
+// Masks every string/number leaf with fn. Other non-null leaves (booleans) are removed;
+// null stays null (carries no data). Objects and arrays are walked.
 function mapValue(v: unknown, fn: (s: string) => string): unknown {
   if (typeof v === "string") return fn(v);
-  if (Array.isArray(v)) return v.map((x) => (typeof x === "string" ? fn(x) : x));
-  return v;
+  if (typeof v === "number" || typeof v === "bigint") return fn(String(v));
+  if (v === null || v === undefined) return v;
+  if (Array.isArray(v)) return v.map((x) => mapValue(x, fn));
+  if (typeof v === "object") {
+    const o: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) o[k] = mapValue(x, fn);
+    return o;
+  }
+  return REMOVED;
 }
 
 export function maskClaims(claims: Record<string, unknown>, m: Masker): Record<string, unknown> {
@@ -109,6 +118,17 @@ const ATTRIBUTE_VALUE_RE = new RegExp(
   "g",
 );
 
+// Masks element inner text. CDATA wrappers and comments are stripped first; if markup
+// remains, the whole inner text is masked as one opaque value (fail closed).
+function maskInner(content: string, m: Masker, fn: (s: string) => string): string {
+  const cleaned = content
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  if (cleaned.trim() === "") return content;
+  if (cleaned.includes("<")) return m.token("value", content);
+  return fn(cleaned);
+}
+
 function xmlAttr(attrs: string, name: string): string | null {
   const re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`);
   const match = re.exec(attrs);
@@ -122,19 +142,15 @@ export function maskSamlXmlText(xml: string, m: Masker): string {
   );
   out = out.replace(
     NAME_ID_RE,
-    (all, open: string, attrs: string, content: string, close: string) =>
-      content.trim() === "" || content.includes("<")
-        ? all
-        : `${open}${m.identifier(content, xmlAttr(attrs, "Format"))}${close}`,
+    (_all, open: string, attrs: string, content: string, close: string) =>
+      `${open}${maskInner(content, m, (c) => m.identifier(c, xmlAttr(attrs, "Format")))}${close}`,
   );
   out = out.replace(ATTRIBUTE_RE, (all, open: string, attrs: string, body: string, close: string) => {
     const name = xmlAttr(attrs, "Name") ?? xmlAttr(attrs, "FriendlyName") ?? "";
     const maskedBody = body.replace(
       ATTRIBUTE_VALUE_RE,
-      (whole, vOpen: string, content: string, vClose: string) =>
-        content.trim() === "" || content.includes("<")
-          ? whole
-          : `${vOpen}${m.attributeValue(name, content)}${vClose}`,
+      (_whole, vOpen: string, content: string, vClose: string) =>
+        `${vOpen}${maskInner(content, m, (c) => m.attributeValue(name, c))}${vClose}`,
     );
     return `${open}${maskedBody}${close}`;
   });
