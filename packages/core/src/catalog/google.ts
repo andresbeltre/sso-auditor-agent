@@ -238,12 +238,13 @@ export const GOOGLE_ENTRIES: CatalogEntry[] = [
     severity: "HIGH",
     fixSteps: [
       { side: "user", action: "Sign in with an account from the organization that owns the OAuth client.", pathConfirmed: true },
-      { side: "sp", action: "Or change the consent screen's user type so accounts outside the organization are allowed.", pathConfirmed: true },
+      { side: "sp", action: "Or review the User type setting on the OAuth consent screen.", pathConfirmed: true },
     ],
     solvableFromScreenshot: true,
     evidenceIfUnsolved: ["har-chrome"],
     sourceUrl: OAUTH_DOC,
     verification: "vendor-docs",
+    unconfirmed: "The user-side step (sign in with an account from the owning organization) is inferred from the error description; the cited page does not state it as a fix.",
   },
   {
     code: "admin_policy_enforced",

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { CATALOG, EVIDENCE } from "../../src/catalog/index.js";
+import { CATALOG, EVIDENCE, IDP_INFO } from "../../src/catalog/index.js";
+import { listKnownCodes } from "../../src/validators/error-codes.js";
 import { OFFICIAL_SOURCE_HOSTS } from "../../src/catalog/types.js";
 
 function hostOk(url: string): boolean {
@@ -11,7 +12,7 @@ describe("catalog invariants", () => {
   for (const e of CATALOG) {
     it(`${e.idp} ${e.code}`, () => {
       expect(hostOk(e.sourceUrl), e.sourceUrl).toBe(true);
-      expect(e.verification).toBe("vendor-docs");
+      expect(e.verification).toMatch(/^(vendor-docs|live-tenant)$/);
       expect(e.causes.length).toBeGreaterThanOrEqual(1);
       expect(e.fixSteps.length).toBeGreaterThanOrEqual(1);
       for (const s of e.fixSteps) {
@@ -36,11 +37,35 @@ describe("catalog invariants", () => {
       }
     }
   });
+  it("codes shared by more than one IdP are exactly the allow-list", () => {
+    const owners = new Map<string, Set<string>>();
+    for (const e of CATALOG) {
+      for (const c of [e.code, ...(e.aliases ?? [])]) {
+        const k = c.toLowerCase();
+        if (!owners.has(k)) owners.set(k, new Set());
+        owners.get(k)!.add(e.idp);
+      }
+    }
+    const shared = [...owners].filter(([, s]) => s.size > 1).map(([k]) => k).sort();
+    expect(shared).toEqual(["invalid_client", "invalid_grant"]);
+  });
+  it("listKnownCodes has no duplicates", () => {
+    const codes = listKnownCodes();
+    expect(codes.length).toBe(new Set(codes).size);
+  });
+  for (const info of Object.values(IDP_INFO)) {
+    it(`IdP ${info.idp} errorReferenceUrl is official`, () => {
+      expect(hostOk(info.errorReferenceUrl), info.errorReferenceUrl).toBe(true);
+    });
+  }
+  it("Ping errorReferenceUrl points at the service-related errors page", () => {
+    expect(IDP_INFO.ping.errorReferenceUrl).toBe("https://docs.pingidentity.com/pingfederate/12.3/administrators_reference_guide/pf_resolv_service_rel_errors.html");
+  });
   for (const ev of EVIDENCE) {
     it(`evidence ${ev.kind}`, () => {
       expect(hostOk(ev.sourceUrl)).toBe(true);
       for (const u of ev.extraSourceUrls ?? []) expect(hostOk(u)).toBe(true);
-      expect(ev.verification).toBe("vendor-docs");
+      expect(ev.verification).toMatch(/^(vendor-docs|live-tenant)$/);
       expect(ev.steps.length).toBeGreaterThanOrEqual(2);
     });
   }

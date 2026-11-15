@@ -410,15 +410,15 @@ export const PING_ENTRIES: CatalogEntry[] = [
     protocol: "saml",
     title: "PingOne for Enterprise: SAML_200 / SAML_214 signature or signing certificate mismatch",
     description:
-      "SAML_200: invalid signature (expired or wrong certificate). SAML_214: the certificate in the assertion does not match the configuration.",
+      "SAML_200: invalid signature. SAML_214: the certificate in the assertion does not match the configuration.",
     messagePatterns: [],
-    causes: ["The signing certificate used by the IdP differs from the one uploaded to PingOne, or has expired."],
+    causes: ["The signing certificate used by the IdP differs from the one uploaded to PingOne."],
     fixSide: "idp-or-sp",
     severity: "HIGH",
     fixSteps: [
       {
         side: "idp",
-        action: "Make the IdP's signing certificate match the certificate uploaded to PingOne (and check that it has not expired).",
+        action: "Make the IdP's signing certificate match the certificate uploaded to PingOne.",
         pathConfirmed: true,
       },
     ],

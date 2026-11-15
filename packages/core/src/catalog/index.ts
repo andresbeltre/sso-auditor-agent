@@ -21,7 +21,8 @@ export const CATALOG: readonly CatalogEntry[] = [
 ];
 
 const VENDOR_IDPS: VendorIdp[] = ["entra", "okta", "google", "adfs", "ping"];
-const URN_RE = /urn:oasis:names:tc:SAML:2\.0:status:[A-Za-z]+/g;
+const URN_RE = /urn:oasis:names:tc:SAML:2\.0:status:[A-Za-z]+/gi;
+const EVENT_RE = /\bEvent(?:\s+ID)?:?\s*(\d{3,4})\b/gi;
 
 function rank(entry: CatalogEntry, idp?: IdpId): number {
   if (idp && entry.idp === idp) return 0;
@@ -74,6 +75,12 @@ export function extractErrorCodes(text: string): string[] {
     found.push({ index: m.index ?? 0, code: canonical ? canonical.code : m[0] });
   }
 
+  // AD FS event IDs ("Event 364", "Event ID: 364"): only when the catalog has that event.
+  for (const m of text.matchAll(EVENT_RE)) {
+    const code = `Event ${m[1]}`;
+    if (CATALOG.some((e) => e.code === code)) found.push({ index: m.index ?? 0, code });
+  }
+
   const seenKeys = new Set<string>();
   for (const e of CATALOG) {
     if (e.codeKind !== "oauth-error" && e.codeKind !== "vendor-code") continue;
@@ -124,6 +131,16 @@ function detectByCode(code: string | undefined): VendorIdp | null {
   for (const id of VENDOR_IDPS) {
     const re = IDP_INFO[id].codePattern;
     if (re && new RegExp(re.source, re.flags.replace("g", "")).test(code)) return id;
+  }
+  return null;
+}
+
+/** The vendor whose codePattern matches the whole (trimmed) code, e.g. "AADSTS70011" -> entra. */
+export function vendorOfCode(code: string): VendorIdp | null {
+  const c = code.trim();
+  for (const id of VENDOR_IDPS) {
+    const re = IDP_INFO[id].codePattern;
+    if (re && new RegExp(`^(?:${re.source})$`, re.flags.replace("g", "")).test(c)) return id;
   }
   return null;
 }

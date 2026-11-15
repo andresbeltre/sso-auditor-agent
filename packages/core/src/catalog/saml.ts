@@ -63,6 +63,8 @@ export const SAML_ENTRIES: CatalogEntry[] = ROWS.map((r) => ({
   severity: r.severity,
   fixSteps: [{ side: stepSide(r.fixSide), action: r.action, pathConfirmed: true }],
   solvableFromScreenshot: false,
+  // Empty on purpose: triage then falls back to IdP-aware evidenceFor (the IdP's own log first
+  // when the IdP is known), which beats a fixed list for an IdP-neutral status URN.
   evidenceIfUnsolved: [],
   sourceUrl: SOURCE,
   verification: "vendor-docs" as const,

@@ -31,7 +31,7 @@ export function toErrorCodeInfo(entry: CatalogEntry): ErrorCodeInfo {
   const info: ErrorCodeInfo = {
     protocol: entry.protocol,
     description: entry.description,
-    commonCauses: entry.causes,
+    commonCauses: [...entry.causes],
     remediation: entry.fixSteps.map((s) => {
       let line = s.action;
       if (s.menuPath) line += ` (${s.menuPath})`;
@@ -58,5 +58,5 @@ export function lookupErrorCode(code: string, idp?: IdpId): ErrorCodeInfo | null
 }
 
 export function listKnownCodes(): string[] {
-  return CATALOG.map((e) => e.code);
+  return [...new Set(CATALOG.map((e) => e.code))];
 }

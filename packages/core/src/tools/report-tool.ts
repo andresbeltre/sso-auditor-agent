@@ -1,6 +1,7 @@
 import { lookupErrorCode } from "../validators/error-codes.js";
 import type { DiagnosisIssue, DiagnosisReport, AffectedSystem, Severity } from "../types.js";
 import type { ToolResult } from "./types.js";
+import type { VendorIdp } from "../catalog/types.js";
 
 export function handleLookupErrorCode(input: Record<string, unknown>): ToolResult {
   const code = input["code"];
@@ -8,7 +9,12 @@ export function handleLookupErrorCode(input: Record<string, unknown>): ToolResul
     return { success: false, error: "'code' must be a non-empty string" };
   }
 
-  const info = lookupErrorCode(code.trim());
+  const idpRaw = input["idp"];
+  const IDPS: readonly VendorIdp[] = ["entra", "okta", "google", "adfs", "ping"];
+  if (idpRaw !== undefined && !(typeof idpRaw === "string" && (IDPS as readonly string[]).includes(idpRaw))) {
+    return { success: false, error: "'idp' must be one of entra, okta, google, adfs, ping" };
+  }
+  const info = lookupErrorCode(code.trim(), idpRaw as VendorIdp | undefined);
   if (!info) {
     return {
       success: true,

@@ -50,13 +50,13 @@ export function listCoverage(): CoverageReport {
     return {
       idp: id,
       name: info.name,
-      protocols: info.protocols,
+      protocols: [...info.protocols],
       entryCount: entries.length,
       verification: allLive ? "live-tenant" : "vendor-docs",
       verificationCounts,
       unconfirmedCount,
       errorReferenceUrl: info.errorReferenceUrl,
-      fixtures: info.fixtures,
+      fixtures: [...info.fixtures],
       entries: entries.map((e) => ({
         code: e.code,
         title: e.title,

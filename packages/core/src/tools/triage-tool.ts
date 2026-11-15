@@ -1,4 +1,4 @@
-import { IDP_INFO, extractErrorCodes, findEntries, matchMessage, detectIdp, getEvidence } from "../catalog/index.js";
+import { IDP_INFO, extractErrorCodes, findEntries, matchMessage, detectIdp, getEvidence, vendorOfCode } from "../catalog/index.js";
 import type { CatalogEntry, EvidenceInstructions, EvidenceKind, FixSide, FixStep, IdpId, Verification, VendorIdp } from "../catalog/types.js";
 import { evidenceFor, harKindFor } from "./evidence-tool.js";
 import type { Browser } from "./evidence-tool.js";
@@ -42,24 +42,60 @@ const clean = (s: string | undefined): string | undefined => {
 
 const alt = (e: CatalogEntry) => ({ code: e.code, idp: e.idp, title: e.title });
 
+const dedupe = (xs: string[]): string[] => {
+  const seen = new Set<string>();
+  return xs.filter((x) => {
+    const k = x.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+};
+
+/** IdP log evidence kinds (an IdP's own log is only useful once the IdP is known). */
+const IDP_LOG_KINDS = new Set<EvidenceKind>(
+  Object.values(IDP_INFO).flatMap((i) => (i.logEvidence ? [i.logEvidence] : [])),
+);
+
+/** Codes any IdP may return (RFC 6749 errors, or our message-only keys); never attribute them to another IdP. */
+const isGeneric = (e: CatalogEntry): boolean => e.codeKind === "oauth-error" || e.codeKind === "message-only";
+
 export function triageError(facts: TriageFacts): TriageResult {
   const errorCode = clean(facts.error_code);
   const message = clean(facts.message_text);
   const url = clean(facts.url);
-  const codes = [...(errorCode ? [errorCode] : []), ...(message ? extractErrorCodes(message) : [])];
+  const extracted = dedupe([...(errorCode ? extractErrorCodes(errorCode) : []), ...(message ? extractErrorCodes(message) : [])]);
+  const codes = dedupe([...(errorCode ? [errorCode] : []), ...extracted]);
   const notes: string[] = [];
 
-  let hint: { idp: VendorIdp; source: "input" | "url" | "code" } | null;
+  let hint: { idp: VendorIdp; source: "input" | "url" | "code" } | null = null;
   if (facts.idp && facts.idp !== "unknown") hint = { idp: facts.idp, source: "input" };
-  else hint = detectIdp({ ...(url ? { url } : {}), ...(codes[0] ? { code: codes[0] } : {}) });
+  else {
+    hint = url ? detectIdp({ url }) : null;
+    if (!hint) {
+      for (const c of codes) {
+        const byCode = detectIdp({ code: c });
+        if (byCode) {
+          hint = byCode;
+          break;
+        }
+      }
+    }
+  }
 
   let entry: CatalogEntry | undefined;
   let match: TriageResult["match"] = "none";
   let confidence: TriageResult["confidence"] = "low";
   let others: CatalogEntry[] = [];
+  let hits: CatalogEntry[] = [];
+  let unknownVendorCode: { code: string; idp: VendorIdp } | null = null;
 
   for (const c of codes) {
-    const hits = findEntries(c, hint?.idp);
+    hits = findEntries(c, hint?.idp);
+    if (hint) {
+      const h = hint.idp;
+      hits = hits.filter((e) => !isGeneric(e) || e.idp === h || e.idp === "saml");
+    }
     if (hits.length > 0) {
       entry = hits[0];
       others = hits.slice(1);
@@ -67,55 +103,98 @@ export function triageError(facts: TriageFacts): TriageResult {
       confidence = "high";
       break;
     }
+    // A vendor-format code that is not catalogued is the authoritative error: do not let a later generic code replace it.
+    const vendor = vendorOfCode(c);
+    if (vendor) {
+      unknownVendorCode = { code: c.trim(), idp: vendor };
+      break;
+    }
   }
-  if (!entry && message) {
-    const hits = matchMessage(message, hint?.idp);
-    if (hits.length > 0) {
-      entry = hits[0];
-      others = hits.slice(1);
+  if (!entry && !unknownVendorCode && message) {
+    const msgHits = matchMessage(message, hint?.idp);
+    if (msgHits.length > 0) {
+      entry = msgHits[0];
+      others = msgHits.slice(1);
       match = "message";
-      confidence = hits.length === 1 ? "medium" : "low";
+      confidence = msgHits.length === 1 ? "medium" : "low";
     }
   }
 
   let idp: IdpId | "unknown" = hint?.idp ?? "unknown";
   let idpSource: TriageResult["idpSource"] = hint?.source ?? "none";
+  // When the facts do not identify the IdP, the entry is shown as a guess but the IdP stays unknown.
+  let guessed = false;
   if (entry && entry.idp !== "saml") {
-    if (hint?.source === "input" && hint.idp !== entry.idp) {
-      if (match === "exact") confidence = "medium";
-      notes.push(`You said the IdP is ${hint.idp}, but code ${entry.code} belongs to ${entry.idp}; check which IdP actually showed this error.`);
+    const sharedIdps = new Set(hits.filter((e) => e.idp !== "saml").map((e) => e.idp));
+    if (!hint && match === "exact" && (entry.codeKind === "oauth-error" || sharedIdps.size > 1)) {
+      guessed = true;
+      confidence = "low";
+      notes.push(
+        entry.codeKind === "oauth-error"
+          ? `${entry.code} is a standard OAuth error used by many IdPs; the steps shown are ${entry.idp}-specific.`
+          : `${entry.code} is used by more than one IdP (${[...sharedIdps].join(", ")}); the steps shown are ${entry.idp}-specific.`,
+      );
+    } else if (!hint && match === "message") {
+      guessed = true;
+      confidence = "low";
+      notes.push(`IdP guessed from message text only (${entry.idp}); confirm which IdP showed this page.`);
+    } else {
+      if (hint && hint.idp !== entry.idp) {
+        if (match === "exact") confidence = "medium";
+        if (hint.source === "input") {
+          notes.push(`You said the IdP is ${hint.idp}, but code ${entry.code} belongs to ${entry.idp}; check which IdP actually showed this error.`);
+        } else if (hint.source === "url") {
+          notes.push(`The page host suggests ${hint.idp}; code ${entry.code} is ${entry.idp} (federation chain?). Check which IdP actually showed this error.`);
+        }
+      }
+      if (!(hint && hint.idp === entry.idp)) idpSource = "entry";
+      idp = entry.idp;
     }
-    if (!(hint && hint.idp === entry.idp)) idpSource = "entry";
-    idp = entry.idp;
+  }
+  if (guessed) {
+    idp = "unknown";
+    idpSource = "none";
   }
 
   const evidenceIdp: VendorIdp | "unknown" = (idp as IdpId | "unknown") === "saml" || idp === "unknown" ? "unknown" : (idp as VendorIdp);
 
-  if (!entry && codes[0]) {
-    const ref = evidenceIdp !== "unknown" ? IDP_INFO[evidenceIdp].errorReferenceUrl : undefined;
-    notes.push(
-      ref
-        ? `Code ${codes[0]} is not in the catalog; check ${ref}`
-        : `Code ${codes[0]} is not in the catalog and the IdP is unknown; identify the IdP, then check its error reference.`,
-    );
+  if (!entry) {
+    if (unknownVendorCode) {
+      notes.push(`Code ${unknownVendorCode.code} is not in the catalog; check ${IDP_INFO[unknownVendorCode.idp].errorReferenceUrl}`);
+    } else {
+      const noteCode = extracted[0] ?? errorCode;
+      if (noteCode) {
+        const ref = evidenceIdp !== "unknown" ? IDP_INFO[evidenceIdp].errorReferenceUrl : undefined;
+        notes.push(
+          ref
+            ? `Code ${noteCode} is not in the catalog; check ${ref}`
+            : `Code ${noteCode} is not in the catalog and the IdP is unknown; identify the IdP, then check its error reference.`,
+        );
+      }
+    }
   }
 
   const solvableNow = !!entry && confidence === "high" && entry.solvableFromScreenshot;
   let reason: string;
   if (!entry) reason = "No catalog entry matches the facts given, so no cause or fix is stated; collect the evidence below.";
   else if (solvableNow) reason = `Exact match for ${entry.code}, and the vendor documentation gives a fix that does not need more evidence.`;
+  else if (guessed && match === "exact") reason = `${entry.code} is used by more than one IdP and the IdP is not known, so confirm which IdP showed this page before using the steps.`;
   else if (confidence !== "high") reason = `The match for ${entry.code} is ${match === "exact" ? "uncertain because of an IdP conflict" : "from the message text only"}, so confirm it with the evidence below.`;
   else reason = `${entry.code} usually needs evidence from logs or a capture to find the specific cause.`;
 
   let kinds: EvidenceKind[] = [];
   if (!solvableNow) {
-    const list: EvidenceInstructions[] =
-      entry && entry.evidenceIfUnsolved.length > 0
-        ? entry.evidenceIfUnsolved.flatMap((k) => {
-            const e = getEvidence(k);
-            return e ? [e] : [];
-          })
-        : evidenceFor({ idp: evidenceIdp, browser: facts.browser });
+    const fromEntry = (entry?.evidenceIfUnsolved ?? []).flatMap((k) => {
+      const e = getEvidence(k);
+      return e ? [e] : [];
+    });
+    let list: EvidenceInstructions[];
+    if (guessed) {
+      // IdP unknown: generic captures, plus the entry's evidence that is not some IdP's own log.
+      list = [...evidenceFor({ idp: "unknown", browser: facts.browser }), ...fromEntry.filter((e) => !IDP_LOG_KINDS.has(e.kind))];
+    } else {
+      list = fromEntry.length > 0 ? fromEntry : evidenceFor({ idp: evidenceIdp, browser: facts.browser });
+    }
     kinds = list.map((e) => (facts.browser && e.kind.startsWith("har-") ? harKindFor(facts.browser) : e.kind));
   }
   const nextEvidence: EvidenceInstructions[] = [];
@@ -146,9 +225,9 @@ export function triageError(facts: TriageFacts): TriageResult {
     idp,
     idpSource,
     alternatives: others.slice(0, 3).map(alt),
-    causes: entry ? entry.causes : [],
+    causes: entry ? [...entry.causes] : [],
     fixSide: entry ? entry.fixSide : "unknown",
-    fixSteps: entry ? entry.fixSteps : [],
+    fixSteps: entry ? entry.fixSteps.map((s) => ({ ...s })) : [],
     solvableNow,
     reason,
     nextEvidence,
@@ -157,7 +236,7 @@ export function triageError(facts: TriageFacts): TriageResult {
   };
   if (entry) {
     result.code = entry.code;
-    result.entry = entry;
+    result.entry = structuredClone(entry);
     result.sourceUrl = entry.sourceUrl;
     result.verification = entry.verification;
     if (entry.unconfirmed) result.unconfirmed = entry.unconfirmed;

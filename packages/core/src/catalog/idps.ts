@@ -50,7 +50,7 @@ export const IDP_INFO: Record<IdpId, IdpInfo> = {
     protocols: ["saml", "oidc"],
     hostSuffixes: [".pingone.com", ".pingone.eu", ".pingone.asia", ".pingone.ca"],
     pathHints: ["/idp/sso.saml2", "/as/authorization.oauth2"],
-    errorReferenceUrl: "https://docs.pingidentity.com/pingfederate/latest/administrators_reference_guide/pf_administrators_reference_guide.html",
+    errorReferenceUrl: "https://docs.pingidentity.com/pingfederate/12.3/administrators_reference_guide/pf_resolv_service_rel_errors.html",
     logEvidence: "ping-logs",
     fixtures: ["fixtures/ping/saml-response.xml", "fixtures/ping/idp-metadata.xml", "fixtures/ping/sp-metadata.xml", "fixtures/ping/id-token.jwt"],
   },

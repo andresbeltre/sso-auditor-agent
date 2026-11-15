@@ -181,6 +181,11 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
           type: "string",
           description: "The error code to look up (e.g. 'AADSTS50105', 'urn:oasis:names:tc:SAML:2.0:status:AuthnFailed')",
         },
+        idp: {
+          type: "string",
+          enum: ["entra", "okta", "google", "adfs", "ping"],
+          description: "The identity provider that showed the error, if known. Standard OAuth codes such as invalid_client are used by several IdPs; pass this to get that IdP's entry first.",
+        },
       },
       required: ["code"],
     },
