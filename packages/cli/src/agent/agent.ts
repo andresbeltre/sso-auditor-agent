@@ -1,8 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { detectInputType } from "../parsers/detect.js";
-import { TOOL_DEFINITIONS, executeTool } from "../tools/registry.js";
-import { SYSTEM_PROMPT } from "./system-prompt.js";
-import type { AgentInput, AgentState, DiagnosisReport, ToolCall } from "./types.js";
+import { detectInputType, TOOL_DEFINITIONS, executeTool, AUDIT_METHOD } from "@sso-auditor/core";
+import type { DiagnosisReport } from "@sso-auditor/core";
+import { toAnthropicTools } from "./tools.js";
+import type { AgentInput, AgentState, ToolCall } from "./types.js";
 
 const MAX_ITERATIONS = Number(process.env["AGENT_MAX_ITERATIONS"] ?? 10);
 const MODEL = process.env["ANTHROPIC_MODEL"] ?? "claude-opus-5-5";
@@ -23,6 +23,16 @@ export interface AgentCallbacks {
   onToolResult?: (name: string, success: boolean) => void;
   onIteration?: (n: number) => void;
   onThinking?: (text: string) => void;
+}
+
+/** Minimal client surface the loop needs; lets tests inject a fake. */
+type StreamParams = Parameters<Anthropic["beta"]["messages"]["stream"]>[0];
+export interface AgentClient {
+  beta: {
+    messages: {
+      stream(params: StreamParams): { finalMessage(): Promise<Anthropic.Beta.BetaMessage> };
+    };
+  };
 }
 
 // ── Input builder ─────────────────────────────────────────────────────────────
@@ -66,14 +76,13 @@ function buildUserMessage(input: AgentInput): string {
 
 export async function runAgent(
   input: AgentInput,
-  callbacks: AgentCallbacks = {}
+  callbacks: AgentCallbacks = {},
+  client: AgentClient = new Anthropic()
 ): Promise<AgentState> {
   // Auto-detect type if not set
   if (input.type === "unknown") {
     input.type = detectInputType(input.raw);
   }
-
-  const client = new Anthropic();
 
   const state: AgentState = {
     messages: [{ role: "user", content: buildUserMessage(input) }],
@@ -98,8 +107,8 @@ export async function runAgent(
         output_config: { effort: EFFORT },
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
-        system: SYSTEM_PROMPT,
-        tools: TOOL_DEFINITIONS,
+        system: AUDIT_METHOD,
+        tools: toAnthropicTools(TOOL_DEFINITIONS),
         messages: state.messages,
       })
       .finalMessage();

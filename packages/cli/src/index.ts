@@ -6,10 +6,10 @@ import { Command } from "commander";
 import chalk from "chalk";
 import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync } from "fs";
-import { detectInputType } from "../parsers/detect.js";
-import { runAgent } from "../agent/agent.js";
-import { formatReport, formatJson, printProgress, clearProgress } from "../output/formatter.js";
-import type { AgentInput } from "../agent/types.js";
+import { detectInputType } from "@sso-auditor/core";
+import { runAgent } from "./agent/agent.js";
+import { formatReport, formatJson, printProgress, clearProgress } from "./output/formatter.js";
+import type { AgentInput } from "./agent/types.js";
 
 const program = new Command();
 

@@ -9,7 +9,10 @@
     "build": "tsc -b",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "demo:broken": "npm run demo:broken -w @sso-auditor/cli",
+    "demo:expired": "npm run demo:expired -w @sso-auditor/cli",
+    "demo:error": "npm run demo:error -w @sso-auditor/cli"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.9",

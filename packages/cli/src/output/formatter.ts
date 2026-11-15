@@ -1,5 +1,5 @@
 import chalk from "chalk";
-import type { DiagnosisReport, DiagnosisIssue, Severity } from "../agent/types.js";
+import type { DiagnosisReport, DiagnosisIssue, Severity } from "@sso-auditor/core";
 
 // ── Severity styles ───────────────────────────────────────────────────────────
 

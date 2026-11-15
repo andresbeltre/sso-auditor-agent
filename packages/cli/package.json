@@ -1,0 +1,27 @@
+{
+  "name": "@sso-auditor/cli",
+  "version": "0.1.0",
+  "description": "AI agent CLI for diagnosing SSO/SAML/OIDC misconfigurations using Claude tool-use",
+  "type": "module",
+  "bin": {
+    "sso-auditor": "./dist/index.js"
+  },
+  "files": ["dist"],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "demo:broken": "tsx src/index.ts audit -i ../../fixtures/saml-response-broken.xml --idp-metadata ../../fixtures/idp-metadata.xml --sp-metadata ../../fixtures/sp-metadata.xml",
+    "demo:expired": "tsx src/index.ts audit -i ../../fixtures/saml-response-expired.xml",
+    "demo:error": "tsx src/index.ts audit --text AADSTS50105"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
+    "@sso-auditor/core": "0.1.0",
+    "chalk": "^5.4.1",
+    "commander": "^13.1.0",
+    "dotenv": "^16.4.7"
+  }
+}
