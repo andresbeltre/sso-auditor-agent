@@ -1,6 +1,6 @@
 import { decodeBase64Saml, parseSamlXml } from "../parsers/saml.js";
 import { validateTimeConditions } from "../validators/time.js";
-import { maskSamlParsed, maskSamlXmlText } from "../masking/shapes.js";
+import { maskSamlParsed, maskSamlXmlText, removeSignatureValues } from "../masking/shapes.js";
 import { resolveArtifactInput, withArtifact, type ToolContext } from "./context.js";
 import type { ToolResult } from "./types.js";
 
@@ -18,7 +18,7 @@ export async function handleDecodeSamlAssertion(
       data: withArtifact(
         {
           source_artifact_id: r.artifact.id,
-          xml: ctx.session.maskingEnabled ? maskSamlXmlText(xml, ctx.session.masker) : xml,
+          xml: ctx.session.maskingEnabled ? maskSamlXmlText(xml, ctx.session.masker) : removeSignatureValues(xml),
           hint: "Pass artifact_id to parse_saml_response to extract structured data",
         },
         { ...r, artifact: derived },

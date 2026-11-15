@@ -135,11 +135,16 @@ function xmlAttr(attrs: string, name: string): string | null {
   return match ? (match[1] ?? match[2] ?? null) : null;
 }
 
-export function maskSamlXmlText(xml: string, m: Masker): string {
-  let out = xml.replace(
+/** Replaces SignatureValue content with [removed]. Applies whether or not masking is on. */
+export function removeSignatureValues(xml: string): string {
+  return xml.replace(
     SIGNATURE_VALUE_RE,
     (_all, open: string, _content: string, close: string) => `${open}${REMOVED}${close}`,
   );
+}
+
+export function maskSamlXmlText(xml: string, m: Masker): string {
+  let out = removeSignatureValues(xml);
   out = out.replace(
     NAME_ID_RE,
     (_all, open: string, attrs: string, content: string, close: string) =>

@@ -1,10 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { executeTool } from "../src/tools/registry.js";
 import { PASTED_NOTE } from "../src/tools/context.js";
-import { createSession, getDefaultSession } from "../src/session.js";
+import { createSession, getDefaultSession, resetDefaultSession } from "../src/session.js";
 
 const FIX = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../fixtures");
 const fx = (n: string) => path.join(FIX, n);
@@ -21,6 +21,10 @@ function jwt(payload: Record<string, unknown>): string {
 }
 
 describe("session tools", () => {
+  afterEach(() => {
+    resetDefaultSession();
+  });
+
   it("load_artifact returns an id, the type and a masked summary", async () => {
     const session = mk();
     const r = await executeTool("load_artifact", { path: fx("saml-response-broken.xml") }, { session });
@@ -90,9 +94,45 @@ describe("session tools", () => {
     expect(d["xml"]).not.toContain("bob.builder@contoso.com");
     expect(d["hint"]).toContain("artifact_id");
 
+    const sigXml = raw.replace(
+      /<\/(\w+:)?Assertion>/,
+      '<ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:SignatureValue>SIGSECRET123==</ds:SignatureValue></ds:Signature></$1Assertion>',
+    );
+    expect(sigXml).toContain("SIGSECRET123");
     const off = createSession({ mask: false, env: {}, allowedRoots: null });
-    const d2 = ok(await executeTool("decode_saml_assertion", { base64: b64 }, { session: off }));
-    expect(d2["xml"]).toBe(raw);
+    const d2 = ok(
+      await executeTool(
+        "decode_saml_assertion",
+        { base64: Buffer.from(sigXml).toString("base64") },
+        { session: off },
+      ),
+    );
+    expect(d2["xml"]).not.toContain("SIGSECRET123");
+    expect(d2["xml"]).toBe(sigXml.replace("SIGSECRET123==", "[removed]"));
+    expect(off.getArtifact(d2["artifact_id"])?.content).toBe(sigXml);
+  });
+
+  it("path plus pasted field, or no source, is an error", async () => {
+    const both = await executeTool(
+      "parse_idp_metadata",
+      { path: fx("idp-metadata.xml"), xml: "<a/>" },
+      { session: mk() },
+    );
+    expect(both).toEqual({ success: false, error: 'Provide exactly one of "artifact_id", "path" or "xml".' });
+    const none = await executeTool("parse_idp_metadata", {}, { session: mk() });
+    expect(none).toEqual({ success: false, error: 'Provide exactly one of "artifact_id", "path" or "xml".' });
+  });
+
+  it("validate_oidc_claims accepts a pasted payload object", async () => {
+    const session = mk();
+    const d = ok(
+      await executeTool("validate_oidc_claims", { payload: { iss: "https://i", sub: "u-1", aud: "x", exp: 1000 } }, { session }),
+    );
+    expect(d["privacyNote"]).toBe(PASTED_NOTE);
+    expect(d["artifact_id"]).toMatch(/^art_/);
+    const art = session.addArtifact("x");
+    const r = await executeTool("validate_oidc_claims", { payload: { iss: "i" }, artifact_id: art.id }, { session });
+    expect(r).toEqual({ success: false, error: 'Provide exactly one of "artifact_id", "path" or "payload".' });
   });
 
   it("decode_jwt never returns the token or signature, even with masking off", async () => {
@@ -120,7 +160,10 @@ describe("session tools", () => {
   it("errors are masked", async () => {
     const r = await executeTool("parse_saml_response", { path: "/tmp/jane.doe@contoso.com.xml" }, { session: mk() });
     expect(r.success).toBe(false);
-    if (!r.success) expect(r.error).not.toContain("jane.doe@");
+    if (!r.success) {
+      expect(r.error).not.toContain("jane.doe@");
+      expect(r.error).toContain("file not found");
+    }
   });
 
   it("uses the default session when none is passed", async () => {
