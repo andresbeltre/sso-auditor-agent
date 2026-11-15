@@ -104,4 +104,32 @@ describe("mcp prompts", () => {
       }
     }
   });
+  it("audit_files without load_artifact requires confirmation before reading", () => {
+    const text = JSON.stringify(renderPrompt("audit_files", { paths: "/x" }, new Set(["lookup_error_code"])));
+    expect(text).toContain("confirm");
+    expect(text.indexOf("confirm")).toBeLessThan(text.indexOf("read the file"));
+  });
+
+  it("audit_files with load_artifact has no confirmation warning", () => {
+    const text = JSON.stringify(renderPrompt("audit_files", { paths: "/x" }, new Set(["load_artifact"])));
+    expect(text).not.toContain("confirm");
+  });
+
+  it("next_evidence privacy depends on load_artifact", () => {
+    const withTool = JSON.stringify(renderPrompt("next_evidence", {}, new Set(["load_artifact"])));
+    expect(withTool).toContain("by file path");
+    const without = JSON.stringify(renderPrompt("next_evidence", {}, new Set()));
+    expect(without).not.toContain("by file path");
+    expect(without).toContain("AI provider");
+    expect(without).toContain("Authorization");
+  });
+
+  it("whitespace-only optional args are treated as absent", () => {
+    const triage = JSON.stringify(renderPrompt("triage_screenshot", { details: "   " }));
+    expect(triage).not.toContain("Details from the user");
+    const audit = JSON.stringify(renderPrompt("audit_files", { paths: "/x", context: "  " }));
+    expect(audit).not.toContain("Context from the user");
+    const ev = JSON.stringify(renderPrompt("next_evidence", { situation: " ", idp: "\t" }));
+    expect(ev).not.toContain("What is known");
+  });
 });

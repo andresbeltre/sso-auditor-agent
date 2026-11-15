@@ -64,6 +64,16 @@ function userMessage(sections: string[]): GetPromptResult {
   };
 }
 
+function trimArgs(args: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(args)) {
+    if (typeof value !== "string") continue;
+    const trimmed = value.trim();
+    if (trimmed.length > 0) out[key] = trimmed;
+  }
+  return out;
+}
+
 function splitPaths(raw: string): string[] {
   return raw
     .split(/[\n,]/)
@@ -105,8 +115,8 @@ function audit(args: Record<string, string>, tools: ReadonlySet<string>): GetPro
   const handling = tools.has("load_artifact")
     ? "For each path, call `load_artifact` and pass the returned artifact ids to the analysis tools. File contents stay out of the conversation."
     : [
-        "For each path, read the file, detect its type first (SAML response or assertion, IdP or SP metadata, JWT), then pass the content to the matching tool.",
-        "Note to the user: pasted content reaches the AI provider, so remove secrets and personal data you do not need.",
+        "Before reading anything, tell the user that reading these files sends their contents to the AI provider unmasked, and ask them to confirm. Read the files only after the user confirms, or use redacted copies they supply instead.",
+        "Once confirmed, for each path read the file, detect its type first (SAML response or assertion, IdP or SP metadata, JWT), then pass the content to the matching tool.",
       ].join("\n");
   const sections = [
     "You are auditing SSO artifacts for an IT or identity administrator.",
@@ -148,7 +158,9 @@ function evidence(args: Record<string, string>, tools: ReadonlySet<string>): Get
     ),
     section(
       "Privacy",
-      "HAR and SAML captures contain personal data and tokens. Ask the user to provide them by file path, not pasted into the chat, and to share only the failing request where possible.",
+      tools.has("load_artifact")
+        ? "HAR and SAML captures contain personal data and tokens. Ask the user to provide them by file path, not pasted into the chat, and to share only the failing request where possible."
+        : "HAR and SAML captures contain personal data and tokens, and anything shared here reaches the AI provider. Ask the user to share only the failing request, with cookies, session tokens and Authorization headers removed.",
     ),
   );
   return userMessage(sections);
@@ -161,9 +173,9 @@ export function renderPrompt(
 ): GetPromptResult {
   const spec = PROMPTS.find((p) => p.name === name);
   if (!spec) throw new McpError(ErrorCode.InvalidParams, `Unknown prompt: ${name}`);
-  const values = args ?? {};
+  const values = trimArgs(args ?? {});
   for (const arg of spec.arguments) {
-    if (arg.required && !values[arg.name]?.trim()) {
+    if (arg.required && !values[arg.name]) {
       throw new McpError(ErrorCode.InvalidParams, `Missing required argument: ${arg.name}`);
     }
   }

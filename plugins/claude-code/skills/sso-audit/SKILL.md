@@ -1,6 +1,6 @@
 ---
 name: sso-audit
-description: Diagnose a broken SSO login from a screenshot, error code, SAML response, JWT, IdP/SP metadata or HAR, using the sso-auditor MCP tools.
+description: Diagnose a broken SSO login from a screenshot, error code, SAML response, JWT or IdP/SP metadata, using the sso-auditor MCP tools.
 when_to_use: Use when the user shares an SSO or SAML or OIDC login error (for example an AADSTS code, "invalid SAML response", "audience mismatch", "user not assigned"), a screenshot of a failed sign-in, a SAML response, an ID or access token (JWT), IdP or SP metadata, or asks why single sign-on, Okta, Entra ID, Google Workspace or ADFS login is failing.
 ---
 

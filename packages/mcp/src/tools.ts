@@ -12,7 +12,7 @@ export function toMcpTool(def: ToolDefinition): Tool {
 export function toCallToolResult(result: ToolResult): CallToolResult {
   if (result.success) {
     return {
-      content: [{ type: "text", text: JSON.stringify(result.data, null, 2) }],
+      content: [{ type: "text", text: JSON.stringify(result.data ?? null, null, 2) }],
     };
   }
   return {
