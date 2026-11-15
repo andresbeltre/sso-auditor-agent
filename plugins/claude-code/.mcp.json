@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sso-auditor": {
+      "command": "npx",
+      "args": ["-y", "@sso-auditor/mcp"]
+    }
+  }
+}
