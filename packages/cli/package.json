@@ -14,7 +14,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "dev": "tsx src/index.ts"
+    "dev": "tsc -b ../.. && tsx src/index.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

@@ -10,9 +10,9 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
-    "demo:broken": "tsx packages/cli/src/index.ts audit -i fixtures/saml-response-broken.xml --idp-metadata fixtures/idp-metadata.xml --sp-metadata fixtures/sp-metadata.xml",
-    "demo:expired": "tsx packages/cli/src/index.ts audit -i fixtures/saml-response-expired.xml",
-    "demo:error": "tsx packages/cli/src/index.ts audit --text AADSTS50105"
+    "demo:broken": "tsc -b && tsx packages/cli/src/index.ts audit -i fixtures/saml-response-broken.xml --idp-metadata fixtures/idp-metadata.xml --sp-metadata fixtures/sp-metadata.xml",
+    "demo:expired": "tsc -b && tsx packages/cli/src/index.ts audit -i fixtures/saml-response-expired.xml",
+    "demo:error": "tsc -b && tsx packages/cli/src/index.ts audit --text AADSTS50105"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",

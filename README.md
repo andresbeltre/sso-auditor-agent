@@ -116,6 +116,10 @@ bash scripts/check-pack.sh   # pack + install check (no API calls)
 
 ### Run the demos
 
+Each `demo:*` script runs `tsc -b` first, because the CLI source imports
+`@sso-auditor/core` from its built `packages/core/dist` (not committed). The
+demos call the Anthropic API, so they need `ANTHROPIC_API_KEY` in `.env`.
+
 ```bash
 # Broken SAML with metadata cross-reference (most impressive demo)
 npm run demo:broken
@@ -128,6 +132,9 @@ npm run demo:error
 ```
 
 ### Audit your own artifacts
+
+Run `npm run build` once first (and again after changing `packages/core`), so
+`@sso-auditor/core` resolves to an up-to-date `packages/core/dist`.
 
 ```bash
 # SAML assertion from a failed SSO login (paste the base64 from browser devtools)
@@ -256,9 +263,8 @@ sso-auditor-agent/
 |---|---|---|
 | **LLM** | `@anthropic-ai/sdk` | Best tool-use support, claude-opus-5-5 |
 | **XML parsing** | `fast-xml-parser` | Namespace-aware, handles SAML XML structure |
-| **JWT** | `jsonwebtoken` | Standard decode without signature verification |
+| **JWT** | Node built-ins | base64url decode of header and payload, no signature verification |
 | **CLI** | `commander` + `chalk` | Standard Node.js CLI tools |
-| **Validation** | `zod` | TypeScript-first schema validation |
 | **Tests** | `vitest` | Fast, ESM-native, TypeScript without config |
 | **Runtime** | `tsx` | Run TypeScript directly during development |
 

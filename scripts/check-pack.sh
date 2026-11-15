@@ -16,7 +16,9 @@ CORE_TGZ="$(ls "$PACK_DIR"/sso-auditor-core-*.tgz)"
 CLI_TGZ="$(ls "$PACK_DIR"/sso-auditor-cli-*.tgz)"
 
 for tgz in "$CORE_TGZ" "$CLI_TGZ"; do
-  if tar -tzf "$tgz" | grep -E '^package/(src|tests)/' >/dev/null; then
+  LISTING="$PACK_DIR/listing.txt"
+  tar -tzf "$tgz" > "$LISTING"   # set -e fails the script if tar fails
+  if grep -E '^package/(src|tests)/' "$LISTING" >/dev/null; then
     echo "FAIL: $tgz contains src/ or tests/" >&2
     exit 1
   fi
