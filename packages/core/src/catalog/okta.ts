@@ -16,7 +16,6 @@ const CLIENT_ID = `${S}error-400-bad-request-a-client-id-must-be-provided-in-the
 const ASSERTION = `${S}error-client-assertion-expired-token?language=en_US`;
 const NONSUCCESS = `${S}400-bad-request-error-code-general-nonsuccess-received-when-attempting-login-with-saml-idp?language=en_US`;
 const LOCKED = `${S}Max-sign-in-attempts-exceeded?language=en_US`;
-const OIDC_Q = "https://support.okta.com/help/s/question/0D54z00008ybLJ8CAM/unauthorized-access-after-attempting-to-log-in-with-existing-credentials-not-in-current-application?language=en_US";
 
 export const OKTA_ENTRIES: CatalogEntry[] = [
   {
@@ -71,7 +70,7 @@ export const OKTA_ENTRIES: CatalogEntry[] = [
     code: "E0000064", codeKind: "vendor-code", idp: "okta", protocol: "both",
     title: "Password expired (HTTP 401)",
     description: "Okta API error E0000064: the user's password has expired and must be changed (401 Unauthorized).",
-    messagePatterns: ["password expired"],
+    messagePatterns: ["password is expired"],
     causes: ["The user's password reached its expiry under the org password policy."],
     fixSide: "user", severity: "LOW",
     fixSteps: [{ side: "user", action: "Change the password when prompted, or have an admin reset it.", pathConfirmed: true }],
@@ -175,16 +174,14 @@ export const OKTA_ENTRIES: CatalogEntry[] = [
     messagePatterns: ["user is not assigned to the client application"],
     causes: [
       "The signed-in user is not assigned to the OIDC app, directly or through a group.",
-      "A stale Okta session cookie (sid) can make Okta evaluate the previous user instead of the one just signed in.",
     ],
     fixSide: "idp", severity: "HIGH",
     fixSteps: [
       { side: "idp", action: "Assign the user or one of their groups to the OIDC app.", menuPath: "Applications > Applications > [app] > Assignments", pathConfirmed: true, sourceUrl: UNABLE },
-      { side: "user", action: "If the user is already assigned, sign out of Okta / clear Okta-domain cookies (sid) and retry.", pathConfirmed: true, sourceUrl: OIDC_Q },
     ],
     solvableFromScreenshot: true, evidenceIfUnsolved: ["okta-system-log", "har-chrome"],
     sourceUrl: REDIRECTED, verification: "vendor-docs",
-    unconfirmed: "The exact wording \"User is not assigned to the client application.\" is quoted from a support-community thread; the official article names only user_not_assigned. The cookie cause is community-sourced.",
+    unconfirmed: "The exact wording \"User is not assigned to the client application.\" is quoted from a support-community thread; the official article names only user_not_assigned. A community-reported cause (stale Okta sid session cookie when the user is already assigned) was deliberately left out as unofficial.",
   },
   {
     code: "okta:msg:policy-evaluation-failed", codeKind: "message-only", idp: "okta", protocol: "oidc",
@@ -214,7 +211,7 @@ export const OKTA_ENTRIES: CatalogEntry[] = [
     causes: ["The app's Authentication Policy has no rule that allows this user (for example the Catch-all rule denies access)."],
     fixSide: "idp", severity: "HIGH",
     fixSteps: [
-      { side: "idp", action: "Edit the Catch-all rule to allow access after successful authentication, add a rule that permits the user, or assign a different policy.", menuPath: "Applications > Applications > [app] > Sign On > User authentication > Edit", pathConfirmed: true },
+      { side: "idp", action: "Edit the Catch-all rule to allow access after successful authentication, add a rule that permits the user, or assign a different policy. The menu path shown is confirmed only for assigning a different authentication policy (the documented option).", menuPath: "Applications > Applications > [app] > Sign On > User authentication > Edit", pathConfirmed: true },
     ],
     solvableFromScreenshot: true, evidenceIfUnsolved: ["okta-system-log"],
     sourceUrl: DASHBOARD, verification: "vendor-docs",

@@ -32,6 +32,20 @@ describe("Okta catalog", () => {
     ["Unable to sign in", "okta:msg:unable-to-sign-in"],
     ["400 Bad Request: The \"post_logout_redirect_uri\" parameter must be a Logout redirect URI in the client app settings.", "okta:msg:post-logout-redirect-uri-not-registered"],
   ];
+  const vendorSamples: [string, string][] = [
+    ["Password is expired and must be changed.", "E0000064"],
+    ["Authentication failed", "E0000004"],
+    ["You do not have permission to perform the requested action", "E0000006"],
+    ["Invalid token provided", "E0000011"],
+    ["User Locked", "E0000069"],
+    ["The username and/or the password you entered is incorrect. Please try again.", "E0000207"],
+    ["error=invalid_grant error_description=The authorization code is invalid or has expired.", "invalid_grant"],
+    ["error=invalid_client error_description=Client authentication failed. Either the client or the client credentials are invalid", "invalid_client"],
+  ];
+  it.each(vendorSamples)("matches vendor wording %#", (text, code) => {
+    expect(matchMessage(text, "okta")[0]!.code).toBe(code);
+  });
+
   it.each(samples)("matches message sample %#", (text, code) => {
     expect(matchMessage(text, "okta")[0]!.code).toBe(code);
   });
