@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FIXTURE (synthetic): modeled on Okta IdP metadata, see https://developer.okta.com/docs/concepts/saml/ -->
+<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" entityID="http://www.okta.com/exk4fakeidp7TestAB5d7">
+  <md:IDPSSODescriptor WantAuthnRequestsSigned="false" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+    <md:KeyDescriptor use="signing">
+      <ds:KeyInfo>
+        <ds:X509Data>
+          <!-- Self-signed synthetic certificate, CN=Okta Synthetic Test Signing; no private key is stored -->
+          <ds:X509Certificate>
+            MIIDDDCCAfSgAwIBAgIUdjAvn+npok8XB6kRsjXVHaUsKdQwDQYJKoZIhvcNAQELBQAwJjEkMCIG
+            A1UEAwwbT2t0YSBTeW50aGV0aWMgVGVzdCBTaWduaW5nMB4XDTI2MTExNTE1MDk1OVoXDTM2MTEx
+            MjE1MDk1OVowJjEkMCIGA1UEAwwbT2t0YSBTeW50aGV0aWMgVGVzdCBTaWduaW5nMIIBIjANBgkq
+            hkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArnEzkOwEpHpij9xNd+YfGEiYwQmBzxpWlQe83SpPQUpJ
+            kxb8SGiYlCnbtt9geDrZVFWwRYmcEuVaidocbn8wi2bBI262C32IIey5aWCGbU9G4ZznDV2JuwS1
+            aTnz0R3Ea/27befi2OLt0ehyOKTE8tkRf4NzEvHWnCd43SYEAHxz0Kq0GVfzWPHheukQe22MTfTY
+            NDwahhrBFd2idQP5zd/vYcI/+nQYhidywJ2cEPoN5D0X2AEIy4AlxU2MzTYU+HwJVcwbNEN/NuBH
+            gCzvQFnn7DSORmCQ29q2SiHH+s1rTfMHWzZl5s04x9ObSH26VB/AIHAHH21gkp0pALSTMQIDAQAB
+            ozIwMDAdBgNVHQ4EFgQUxjqtRgV5YWgJWqfLf5dXQTfDK8IwDwYDVR0TAQH/BAUwAwEB/zANBgkq
+            hkiG9w0BAQsFAAOCAQEAPRR4gbc5nXCrRhSMPBgzxvJN/I4zOuAOALzKUWPTcvROksUWNYFQ48xy
+            Y4zk9P3taUtEYMYxXXa+FgOklnzuUS+vYa2xlK22SRmuvQJmTLYyr9jFUpoywsHzVaNFk5hDjSwN
+            sqOxnivNLiDm/hje/Mjg5i+ByHfM65a5WzScPvlc1IemRtQKxjK4GA97+WIllE64p6CE/VNtgcHJ
+            rjDpiGr3wqOGUxPfD3zVLQylVpu8Q4hXfERMLR9ya4zpVdyo7BD0aPXH5zCbPV2aisvuGqWkslGo
+            d8Rht7P44vudghBB93uLMZ3BtVRrS62CxIG4wfH+JeYHOFj1Ib4an2gCvg==
+          </ds:X509Certificate>
+        </ds:X509Data>
+      </ds:KeyInfo>
+    </md:KeyDescriptor>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</md:NameIDFormat>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</md:NameIDFormat>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:unspecified</md:NameIDFormat>
+    <md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="https://example.okta.com/app/examplesamlapp/exk4fakeidp7TestAB5d7/sso/saml"/>
+    <md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://example.okta.com/app/examplesamlapp/exk4fakeidp7TestAB5d7/sso/saml"/>
+    <md:SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://example.okta.com/app/examplesamlapp/exk4fakeidp7TestAB5d7/slo/saml"/>
+  </md:IDPSSODescriptor>
+</md:EntityDescriptor>

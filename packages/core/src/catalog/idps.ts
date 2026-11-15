@@ -10,7 +10,7 @@ export const IDP_INFO: Record<IdpId, IdpInfo> = {
     codePattern: /\bAADSTS\d{5,9}\b/i,
     errorReferenceUrl: "https://learn.microsoft.com/en-us/entra/identity-platform/reference-error-codes",
     logEvidence: "entra-sign-in-logs",
-    fixtures: [],
+    fixtures: ["fixtures/entra/saml-response.xml", "fixtures/entra/saml-response-audience-mismatch.xml", "fixtures/entra/idp-metadata.xml", "fixtures/entra/sp-metadata.xml", "fixtures/entra/id-token.jwt"],
   },
   okta: {
     idp: "okta",
@@ -21,7 +21,7 @@ export const IDP_INFO: Record<IdpId, IdpInfo> = {
     codePattern: /\bE\d{7}\b/,
     errorReferenceUrl: "https://developer.okta.com/docs/reference/error-codes/",
     logEvidence: "okta-system-log",
-    fixtures: [],
+    fixtures: ["fixtures/okta/saml-response.xml", "fixtures/okta/saml-response-audience-mismatch.xml", "fixtures/okta/idp-metadata.xml", "fixtures/okta/sp-metadata.xml", "fixtures/okta/id-token.jwt"],
   },
   google: {
     idp: "google",
@@ -31,7 +31,7 @@ export const IDP_INFO: Record<IdpId, IdpInfo> = {
     pathHints: [],
     errorReferenceUrl: "https://support.google.com/a/answer/6301076",
     logEvidence: "google-audit-log",
-    fixtures: [],
+    fixtures: ["fixtures/google/saml-response.xml", "fixtures/google/idp-metadata.xml", "fixtures/google/sp-metadata.xml", "fixtures/google/id-token.jwt"],
   },
   adfs: {
     idp: "adfs",
@@ -42,7 +42,7 @@ export const IDP_INFO: Record<IdpId, IdpInfo> = {
     codePattern: /\bMSIS\d{4}\b/i,
     errorReferenceUrl: "https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/troubleshooting/ad-fs-tshoot-overview",
     logEvidence: "adfs-event-log",
-    fixtures: [],
+    fixtures: ["fixtures/adfs/saml-response.xml", "fixtures/adfs/idp-metadata.xml", "fixtures/adfs/sp-metadata.xml", "fixtures/adfs/id-token.jwt"],
   },
   ping: {
     idp: "ping",
@@ -52,7 +52,7 @@ export const IDP_INFO: Record<IdpId, IdpInfo> = {
     pathHints: ["/idp/sso.saml2", "/as/authorization.oauth2"],
     errorReferenceUrl: "https://docs.pingidentity.com/pingfederate/latest/administrators_reference_guide/pf_administrators_reference_guide.html",
     logEvidence: "ping-logs",
-    fixtures: [],
+    fixtures: ["fixtures/ping/saml-response.xml", "fixtures/ping/idp-metadata.xml", "fixtures/ping/sp-metadata.xml", "fixtures/ping/id-token.jwt"],
   },
   saml: {
     idp: "saml",

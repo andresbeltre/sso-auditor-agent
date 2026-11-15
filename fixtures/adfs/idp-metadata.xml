@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FIXTURE (synthetic): modeled on AD FS IdP metadata, see https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/development/ad-fs-openid-connect-oauth-concepts -->
+<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" entityID="http://adfs.example.com/adfs/services/trust">
+  <md:IDPSSODescriptor WantAuthnRequestsSigned="false" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+    <md:KeyDescriptor use="signing">
+      <ds:KeyInfo>
+        <ds:X509Data>
+          <!-- Self-signed synthetic certificate, CN=ADFS Synthetic Test Signing; no private key is stored -->
+          <ds:X509Certificate>
+            MIIDDDCCAfSgAwIBAgIUIx9ugAG0cmi8tx+WxiYXeWwBqTowDQYJKoZIhvcNAQELBQAwJjEkMCIG
+            A1UEAwwbQURGUyBTeW50aGV0aWMgVGVzdCBTaWduaW5nMB4XDTI2MTExNTE1MDk1OVoXDTM2MTEx
+            MjE1MDk1OVowJjEkMCIGA1UEAwwbQURGUyBTeW50aGV0aWMgVGVzdCBTaWduaW5nMIIBIjANBgkq
+            hkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzsIVPcIfvFT5m8dQHGRsJH75748radPwweXukHmY/FpB
+            jx7P06kXCVYbc5tLG4W0kh0X+druVJ3fcpPELftZmfBCRdbp4ecoxg0wEkD+Vb1SLhYt8XyyN07s
+            eIg/VuV1VmUXwCkxUY5sAHYrtAJsxDf5LglsuyjNRNYXzoU6GaIbG4CroFoW85BEIk2UE3nM6Ebt
+            rWJ19dkjFvNB1uJK8q3TY693/XeRECjMT/GrqQMVRxu/T1KyTftBRWIaKlCWAxpeSirxOCwq4bCm
+            gOBpqbT0b9FpcR2zYAbfYrpcIYAM/ajR27c/JVZ1ds/6JhqnMtsVPxnzeLhtjy60BC8O7QIDAQAB
+            ozIwMDAdBgNVHQ4EFgQU47aaOewRoj5GVLXHQjUu5QC2fqIwDwYDVR0TAQH/BAUwAwEB/zANBgkq
+            hkiG9w0BAQsFAAOCAQEACrP1cEWyh+wdOgXZ3LU8C3apt4Lp4l6CO8V2Q+H11JgIgvHKmjiJbnEU
+            orZt8IO6rlyTohNWYFldP3P8pjl0XTr3rmjzrJKDQTyiANd+WJSc7amtkUUfdboN9OuE7kum8PdT
+            QhZrZ0hLtf0PbzI1se0hUessMo6dUB+yXLXNgLGuVjoscjJEe89Jq1Djxfi/jQdlAUMXaRvv9YCZ
+            0U/wtD1d2nmEg+mY/T02FKJy+sbgTZ5ZRgzaZkVG1PgCRPdkJ8hYiCOQ5lI0QuTwb1dAupzCEHP+
+            RBgv2xZ1k5KszJttrt5sqoVngO+h221WgdXFesxkge3N2oYhFJi0vv2LlA==
+          </ds:X509Certificate>
+        </ds:X509Data>
+      </ds:KeyInfo>
+    </md:KeyDescriptor>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</md:NameIDFormat>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</md:NameIDFormat>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:transient</md:NameIDFormat>
+    <md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="https://adfs.example.com/adfs/ls/"/>
+    <md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://adfs.example.com/adfs/ls/"/>
+    <md:SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://adfs.example.com/adfs/ls/"/>
+  </md:IDPSSODescriptor>
+</md:EntityDescriptor>

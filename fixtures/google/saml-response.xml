@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FIXTURE (synthetic): modeled on Google Workspace SAML response, see https://knowledge.workspace.google.com/admin/apps/sso-assertion-requirements -->
+<samlp:Response
+  xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"
+  xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"
+  xmlns:ds="http://www.w3.org/2000/09/xmldsig#"
+  ID="_0f1e2d3c4b5a69788796a5b4c3d2e1f0"
+  Version="2.0"
+  IssueInstant="2026-03-07T10:00:00Z"
+  Destination="https://app.example.com/saml/acs"
+  InResponseTo="_7d6c5b4a39281706f5e4d3c2b1a09182">
+  <saml:Issuer>https://accounts.google.com/o/saml2?idpid=C01fakeidp</saml:Issuer>
+  <samlp:Status>
+    <samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/>
+  </samlp:Status>
+  <saml:Assertion ID="_a1b2c3d4e5f60718293a4b5c6d7e8f90" Version="2.0" IssueInstant="2026-03-07T10:00:00Z">
+    <saml:Issuer>https://accounts.google.com/o/saml2?idpid=C01fakeidp</saml:Issuer>
+    <ds:Signature>
+      <ds:SignedInfo>
+        <ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+        <ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/>
+        <ds:Reference URI="#_a1b2c3d4e5f60718293a4b5c6d7e8f90">
+          <ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>
+          <ds:DigestValue>RmFrZURpZ2VzdFZhbHVlRm9yU3ludGhldGljRml4dHVyZQ==</ds:DigestValue>
+        </ds:Reference>
+      </ds:SignedInfo>
+      <ds:SignatureValue>RmFrZVNpZ25hdHVyZVZhbHVlUGxhY2Vob2xkZXJOb3RWZXJpZmlhYmxl</ds:SignatureValue>
+    </ds:Signature>
+    <saml:Subject>
+      <saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">priya.raman@example.com</saml:NameID>
+      <saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
+        <saml:SubjectConfirmationData NotOnOrAfter="2030-03-07T10:05:00Z" Recipient="https://app.example.com/saml/acs" InResponseTo="_7d6c5b4a39281706f5e4d3c2b1a09182"/>
+      </saml:SubjectConfirmation>
+    </saml:Subject>
+    <saml:Conditions NotBefore="2026-03-07T09:59:50Z" NotOnOrAfter="2030-03-07T10:05:00Z">
+      <saml:AudienceRestriction>
+        <saml:Audience>https://app.example.com</saml:Audience>
+      </saml:AudienceRestriction>
+    </saml:Conditions>
+    <saml:AuthnStatement AuthnInstant="2026-03-07T10:00:00Z" SessionNotOnOrAfter="2026-03-07T22:00:00Z">
+      <saml:AuthnContext>
+        <saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified</saml:AuthnContextClassRef>
+      </saml:AuthnContext>
+    </saml:AuthnStatement>
+    <saml:AttributeStatement>
+      <saml:Attribute Name="email">
+        <saml:AttributeValue>priya.raman@example.com</saml:AttributeValue>
+      </saml:Attribute>
+      <saml:Attribute Name="first_name">
+        <saml:AttributeValue>Priya</saml:AttributeValue>
+      </saml:Attribute>
+      <saml:Attribute Name="last_name">
+        <saml:AttributeValue>Raman</saml:AttributeValue>
+      </saml:Attribute>
+    </saml:AttributeStatement>
+  </saml:Assertion>
+</samlp:Response>
