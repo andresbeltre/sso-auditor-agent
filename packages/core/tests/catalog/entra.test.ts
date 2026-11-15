@@ -20,6 +20,14 @@ describe("entra catalog", () => {
   it("finds a code followed by message text", () => {
     expect(findEntries("AADSTS50105: The signed in user", "entra")[0]!.code).toBe("AADSTS50105");
   });
+  it("does not rank 70001 for generic not-found-in-directory text", () => {
+    const hits = matchMessage("Application with identifier 'abc' was not found in the directory", "entra");
+    expect(hits[0]?.code).not.toBe("AADSTS70001");
+  });
+  it("ranks 700016 and 53003 from message text", () => {
+    expect(matchMessage("The application wasn't found in the directory/tenant", "entra")[0]!.code).toBe("AADSTS700016");
+    expect(matchMessage("Access has been blocked by Conditional Access policies", "entra")[0]!.code).toBe("AADSTS53003");
+  });
   it("matches message text", () => {
     expect(matchMessage("The signed in user is not assigned to a role for the application", "entra")[0]!.code).toBe("AADSTS50105");
     expect(matchMessage("The reply URL does not match the reply URLs configured for the application", "entra")[0]!.code).toBe("AADSTS50011");

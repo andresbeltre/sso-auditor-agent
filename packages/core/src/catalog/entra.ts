@@ -5,6 +5,10 @@ const TS = "https://learn.microsoft.com/en-us/troubleshoot/entra/entra-id/app-in
 const LOGS: EvidenceKind[] = ["entra-sign-in-logs", "saml-tracer"];
 const LOGS_ONLY: EvidenceKind[] = ["entra-sign-in-logs"];
 
+type PathExtra =
+  | { sourceUrl?: string; menuPath?: never; pathConfirmed?: never; note?: never }
+  | { menuPath: string; pathConfirmed: boolean; note?: string; sourceUrl?: string };
+
 type Spec = Omit<CatalogEntry, "idp" | "codeKind" | "verification" | "evidenceIfUnsolved"> & {
   evidenceIfUnsolved?: EvidenceKind[];
 };
@@ -19,7 +23,7 @@ function entry(s: Spec): CatalogEntry {
   };
 }
 
-const step = (side: FixStep["side"], action: string, extra: Partial<FixStep> = {}): FixStep => ({
+const step = (side: FixStep["side"], action: string, extra: PathExtra = {}): FixStep => ({
   side,
   action,
   pathConfirmed: true,
@@ -43,12 +47,15 @@ export const ENTRA_ENTRIES: CatalogEntry[] = [
     fixSteps: [
       step("idp", "Open the enterprise application and review whether Assignment required? is Yes (Properties).", {
         menuPath: "Microsoft Entra ID > Enterprise apps > All applications > (the app) > Properties",
+        pathConfirmed: true,
       }),
       step("idp", "To keep assignment required, assign the user (or a group they are a direct member of); pick an app role, or Default Access if the app exposes no named role.", {
         menuPath: "Microsoft Entra ID > Enterprise apps > All applications > (the app) > Users and groups > Add user/group",
+        pathConfirmed: true,
       }),
       step("idp", "Alternative, only if policy allows every otherwise-authorized tenant user: set Assignment required? to No and Save.", {
         menuPath: "Microsoft Entra ID > Enterprise apps > All applications > (the app) > Properties",
+        pathConfirmed: true,
       }),
     ],
     solvableFromScreenshot: true,
@@ -129,6 +136,7 @@ export const ENTRA_ENTRIES: CatalogEntry[] = [
       "The signed-in account is not a member or guest of the tenant that owns the application. The troubleshooting article lists eight possible causes.",
     messagePatterns: ["does not exist in tenant", "cannot access the application"],
     causes: [
+      "A personal Microsoft account was used to sign in to the Microsoft Entra admin center (it connects to the Microsoft Services tenant, which has no linked directory; expected behaviour).",
       "Guest user was not invited to the tenant.",
       "Signed in to the wrong tenant or with the wrong account (existing session).",
       "App registration is single-tenant, or the app uses the wrong endpoint (tenant-specific vs organizations/common/consumers).",
@@ -146,6 +154,8 @@ export const ENTRA_ENTRIES: CatalogEntry[] = [
         pathConfirmed: false,
       }),
       step("sp", "For a multitenant app, make the sign-in authority match the app's supported account type (organizations, common or consumers) instead of a single tenant."),
+      step("idp", "If a deleted guest name was re-created in the home tenant, reset the redemption status of the guest user account in the resource tenant instead of deleting and re-creating it."),
+      step("user", "If you meant to administer a directory with a personal Microsoft account, create an Azure account, which generates a new tenant (the article's solution for that cause)."),
     ],
     solvableFromScreenshot: false,
     evidenceIfUnsolved: LOGS_ONLY,
@@ -315,6 +325,7 @@ export const ENTRA_ENTRIES: CatalogEntry[] = [
       step("sp", "Ensure single sign-on is enabled in the application and that it supports SP-initiated SSO; verify the sign-on URL."),
       step("idp", "Use Test this application to get resolution guidance for the error.", {
         menuPath: "Enterprise Applications > (the app) > Single sign-on > Test this application",
+        pathConfirmed: true,
       }),
     ],
     solvableFromScreenshot: false,
@@ -382,6 +393,7 @@ export const ENTRA_ENTRIES: CatalogEntry[] = [
     fixSteps: [
       step("idp", "Determine which reason applies: as at least a Cloud Application Administrator, find the failed sign-in with Sign-in error code 50053 and read Failure reason.", {
         menuPath: "Monitoring & health > Sign-in logs",
+        pathConfirmed: true,
       }),
       step("idp", "If the account is locked, remediate risk and unblock the user (the page points to the Entra 'Remediate risks and unblock users' article)."),
     ],
@@ -409,7 +421,7 @@ export const ENTRA_ENTRIES: CatalogEntry[] = [
     title: "Application identifier not found in the directory (SAML Issuer mismatch)",
     description:
       "For SAML SSO, the Issuer sent in the SAML request does not match the Identifier configured for the application in Entra ID. The reference page lists the code more generally as UnauthorizedClient (application is disabled).",
-    messagePatterns: ["was not found in the directory"],
+    messagePatterns: [],
     causes: [
       "The Issuer attribute in the SAML request differs from the configured Identifier (a trailing slash must match too).",
       "Per the reference page, the application is disabled.",
@@ -420,12 +432,13 @@ export const ENTRA_ENTRIES: CatalogEntry[] = [
       step("idp", "Make the Identifier in the Basic SAML configuration section match the Issuer shown in the error, including any trailing slash."),
       step("idp", "Use Test this application, paste the error under Resolving Errors, and Get resolution guidance to see the Issuer versus Identifier difference.", {
         menuPath: "Enterprise Applications > (the app) > Single sign-on > Test this application",
+        pathConfirmed: true,
       }),
     ],
     solvableFromScreenshot: false,
     evidenceIfUnsolved: LOGS,
     sourceUrl: TS + "error-code-aadsts70001-app-not-found-in-directory",
-    unconfirmed: "The reference page describes 70001 as 'application is disabled'; the troubleshooting article treats it as an Issuer/Identifier mismatch. Verify which applies.",
+    unconfirmed: "The reference page describes 70001 as 'application is disabled'; the troubleshooting article treats it as an Issuer/Identifier mismatch. Verify which applies. No messagePatterns on purpose: the article's title wording ('was not found in the directory') also appears for other codes such as AADSTS700016, so code-less text must not rank this entry.",
   }),
   entry({
     code: "AADSTS50003",
@@ -526,6 +539,7 @@ export const ENTRA_ENTRIES: CatalogEntry[] = [
     fixSteps: [
       step("idp", "As at least a Cloud Application Administrator, select the application, open Authentication, and under Implicit grant and hybrid flows make sure ID tokens is selected.", {
         menuPath: "Entra ID > App registrations > (the app) > Authentication",
+        pathConfirmed: true,
       }),
     ],
     solvableFromScreenshot: true,
@@ -558,6 +572,7 @@ export const ENTRA_ENTRIES: CatalogEntry[] = [
     fixSteps: [
       step("idp", "Add claim rules: as at least a Cloud Application Administrator, select the application, open Single Sign-On, and in User Attributes & Claims set the Unique User Identifier (Name ID).", {
         menuPath: "Entra ID > Enterprise apps > (the app) > Single Sign-On > User Attributes & Claims",
+        pathConfirmed: true,
       }),
     ],
     solvableFromScreenshot: true,
