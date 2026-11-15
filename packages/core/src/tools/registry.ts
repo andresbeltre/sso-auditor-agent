@@ -3,6 +3,7 @@ import { handleParseIdpMetadata, handleParseSpMetadata, handleCompareMetadata } 
 import { handleDecodeJwt, handleValidateOidcClaims } from "./oidc-tools.js";
 import { handleLookupErrorCode, handleGenerateDiagnosisReport } from "./report-tool.js";
 import { COLLECT_EVIDENCE_TOOL } from "./evidence-tool.js";
+import { TRIAGE_ERROR_TOOL } from "./triage-tool.js";
 import type { ToolResult, ToolDefinition, ToolHandler, RegisteredTool } from "./types.js";
 
 export type { ToolResult, ToolDefinition };
@@ -11,6 +12,7 @@ export type { ToolResult, ToolDefinition };
 
 // One line per module tool; their definitions are appended after the built-in ones.
 const MODULE_TOOLS: RegisteredTool[] = [
+  TRIAGE_ERROR_TOOL,
   COLLECT_EVIDENCE_TOOL,
 ];
 

@@ -7,7 +7,7 @@ describe("tool registry", () => {
       "decode_saml_assertion", "parse_saml_response", "validate_saml_conditions",
       "parse_idp_metadata", "parse_sp_metadata", "compare_metadata",
       "decode_jwt", "validate_oidc_claims", "lookup_error_code", "generate_diagnosis_report",
-      "collect_evidence_instructions",
+      "triage_error", "collect_evidence_instructions",
     ]);
   });
   it("keeps definitions provider-neutral", () => {
@@ -22,5 +22,7 @@ describe("tool registry", () => {
   });
   it("exports the audit method text", () => {
     expect(AUDIT_METHOD).toContain("## ANALYSIS METHODOLOGY");
+    expect(AUDIT_METHOD).toContain("triage_error");
+    expect(AUDIT_METHOD).toContain("collect_evidence_instructions");
   });
 });

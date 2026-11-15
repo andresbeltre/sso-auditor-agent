@@ -31,7 +31,7 @@ npm install --no-audit --no-fund "$CORE_TGZ" "$CLI_TGZ"
 HELP_OUT="$(npx --no-install sso-auditor --help)"
 echo "$HELP_OUT" | grep -q "sso-auditor"
 
-node --input-type=module -e 'import { TOOL_DEFINITIONS, executeTool } from "@sso-auditor/core"; if (TOOL_DEFINITIONS.length !== 10) process.exit(1); const r = await executeTool("lookup_error_code", { code: "AADSTS50105" }); if (!r.success) process.exit(1);'
+node --input-type=module -e 'import { TOOL_DEFINITIONS, executeTool } from "@sso-auditor/core"; const names = TOOL_DEFINITIONS.map((t) => t.name); if (TOOL_DEFINITIONS.length < 10 || !names.includes("triage_error") || !names.includes("collect_evidence_instructions")) process.exit(1); const r = await executeTool("lookup_error_code", { code: "AADSTS50105" }); if (!r.success) process.exit(1); const t = await executeTool("triage_error", { error_code: "AADSTS50105" }); if (!t.success || t.data.match !== "exact") process.exit(1);'
 
 test -f node_modules/@sso-auditor/core/dist/index.d.ts
 

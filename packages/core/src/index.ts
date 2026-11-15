@@ -26,3 +26,5 @@ export type { ErrorCodeInfo } from "./validators/error-codes.js";
 export type { RegisteredTool, ToolHandler } from "./tools/types.js";
 export { evidenceFor, harKindFor, COLLECT_EVIDENCE_TOOL } from "./tools/evidence-tool.js";
 export type { Browser } from "./tools/evidence-tool.js";
+export { triageError, TRIAGE_ERROR_TOOL } from "./tools/triage-tool.js";
+export type { TriageFacts, TriageResult } from "./tools/triage-tool.js";
