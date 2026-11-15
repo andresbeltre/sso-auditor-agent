@@ -106,6 +106,14 @@ cp .env.example .env
 # Edit .env and add your ANTHROPIC_API_KEY
 ```
 
+### Build and test
+
+```bash
+npm run build   # tsc -b, emits packages/*/dist
+npm test        # vitest across all packages
+bash scripts/check-pack.sh   # pack + install check (no API calls)
+```
+
 ### Run the demos
 
 ```bash
@@ -123,22 +131,22 @@ npm run demo:error
 
 ```bash
 # SAML assertion from a failed SSO login (paste the base64 from browser devtools)
-npx tsx src/cli/index.ts audit --text "PHNhbWxwOlJlc3BvbnNl..."
+npx tsx packages/cli/src/index.ts audit --text "PHNhbWxwOlJlc3BvbnNl..."
 
 # SAML XML file + metadata for full diagnosis
-npx tsx src/cli/index.ts audit \
+npx tsx packages/cli/src/index.ts audit \
   -i path/to/saml-response.xml \
   --idp-metadata path/to/idp-metadata.xml \
   --sp-metadata path/to/sp-metadata.xml
 
 # OIDC token
-npx tsx src/cli/index.ts audit --text "eyJhbGciOiJSUzI1NiIs..."
+npx tsx packages/cli/src/index.ts audit --text "eyJhbGciOiJSUzI1NiIs..."
 
 # Azure AD error code
-npx tsx src/cli/index.ts audit --text "AADSTS50105"
+npx tsx packages/cli/src/index.ts audit --text "AADSTS50105"
 
 # Output as JSON (for scripting)
-npx tsx src/cli/index.ts audit -i assertion.xml --json
+npx tsx packages/cli/src/index.ts audit -i assertion.xml --json
 ```
 
 ---
@@ -211,34 +219,23 @@ Against `fixtures/saml-response-broken.xml` (with IdP + SP metadata):
 
 ```
 sso-auditor-agent/
-├── src/
-│   ├── agent/
-│   │   ├── agent.ts          # Agentic loop (Claude ↔ tools)
-│   │   ├── system-prompt.ts  # Expert SSO persona + analysis methodology
-│   │   └── types.ts          # Shared types: AgentInput, DiagnosisReport, etc.
+├── packages/
+│   ├── core/                  # @sso-auditor/core: library, no LLM calls
+│   │   ├── src/
+│   │   │   ├── index.ts       # Public exports (TOOL_DEFINITIONS, executeTool, ...)
+│   │   │   ├── method.ts      # AUDIT_METHOD: shared analysis methodology
+│   │   │   ├── types.ts       # Shared types
+│   │   │   ├── tools/         # Tool registry + SAML/OIDC/metadata/report handlers
+│   │   │   ├── parsers/       # detect, saml, jwt, metadata (pure, testable)
+│   │   │   └── validators/    # time.ts, error-codes.ts
+│   │   └── tests/             # Unit tests, zero LLM calls
 │   │
-│   ├── tools/
-│   │   ├── registry.ts       # Tool definitions (JSON schema) + executor
-│   │   ├── saml-tools.ts     # decode, parse, validate_conditions handlers
-│   │   ├── metadata-tools.ts # parse_idp, parse_sp, compare handlers
-│   │   ├── oidc-tools.ts     # decode_jwt, validate_claims handlers
-│   │   └── report-tool.ts    # lookup_error_code, generate_report handlers
-│   │
-│   ├── parsers/              # Pure parsing logic (no LLM, fully testable)
-│   │   ├── detect.ts         # Heuristic input type detection
-│   │   ├── saml.ts           # SAML Response/Assertion XML parser
-│   │   ├── jwt.ts            # JWT decode (header + payload + time checks)
-│   │   └── metadata.ts       # IdP/SP metadata XML parser
-│   │
-│   ├── validators/
-│   │   ├── time.ts           # Clock skew + expiry analysis
-│   │   └── error-codes.ts    # AADSTS / Okta / SAML status code lookup
-│   │
-│   ├── output/
-│   │   └── formatter.ts      # Chalk terminal output + JSON mode
-│   │
-│   └── cli/
-│       └── index.ts          # Entry point + commander CLI
+│   └── cli/                   # @sso-auditor/cli: `sso-auditor` command
+│       ├── src/
+│       │   ├── index.ts       # Entry point + commander CLI
+│       │   ├── agent/         # Agentic loop (Claude <-> tools)
+│       │   └── output/        # Chalk terminal output + JSON mode
+│       └── tests/
 │
 ├── fixtures/                  # Realistic test artifacts
 │   ├── saml-response-valid.xml
@@ -247,8 +244,8 @@ sso-auditor-agent/
 │   ├── idp-metadata.xml           # Okta-style
 │   └── sp-metadata.xml            # Enterprise SP with required attributes
 │
-└── tests/
-    └── parsers/               # 51 unit tests, zero LLM calls
+└── scripts/
+    └── check-pack.sh          # Packs both packages and verifies a clean install
 ```
 
 ---

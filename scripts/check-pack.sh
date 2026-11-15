@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Packs @sso-auditor/core and @sso-auditor/cli, installs both tarballs into a
+# fresh project, and smoke-tests them. Never publishes; never calls the API.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PACK_DIR="$(mktemp -d)"
+PROJ_DIR="$(mktemp -d)"
+trap 'rm -rf "$PACK_DIR" "$PROJ_DIR"' EXIT
+
+cd "$ROOT"
+npm run build
+
+npm pack --pack-destination "$PACK_DIR" -w packages/core -w packages/cli >/dev/null
+CORE_TGZ="$(ls "$PACK_DIR"/sso-auditor-core-*.tgz)"
+CLI_TGZ="$(ls "$PACK_DIR"/sso-auditor-cli-*.tgz)"
+
+for tgz in "$CORE_TGZ" "$CLI_TGZ"; do
+  if tar -tzf "$tgz" | grep -E '^package/(src|tests)/' >/dev/null; then
+    echo "FAIL: $tgz contains src/ or tests/" >&2
+    exit 1
+  fi
+done
+
+cd "$PROJ_DIR"
+npm init -y >/dev/null
+npm install --no-audit --no-fund "$CORE_TGZ" "$CLI_TGZ"
+
+HELP_OUT="$(npx --no-install sso-auditor --help)"
+echo "$HELP_OUT" | grep -q "sso-auditor"
+
+node --input-type=module -e 'import { TOOL_DEFINITIONS, executeTool } from "@sso-auditor/core"; if (TOOL_DEFINITIONS.length !== 10) process.exit(1); const r = await executeTool("lookup_error_code", { code: "AADSTS50105" }); if (!r.success) process.exit(1);'
+
+test -f node_modules/@sso-auditor/core/dist/index.d.ts
+
+echo "PACK CHECK PASSED"
