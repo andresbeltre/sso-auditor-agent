@@ -3,6 +3,7 @@ import { handleParseIdpMetadata, handleParseSpMetadata, handleCompareMetadata } 
 import { handleDecodeJwt, handleValidateOidcClaims } from "./oidc-tools.js";
 import { handleLookupErrorCode, handleGenerateDiagnosisReport } from "./report-tool.js";
 import { loadArtifactTool } from "./load-artifact.js";
+import { checkIdentityValuesTool } from "./check-identity-values.js";
 import { ARTIFACT_INPUT_PROPERTIES, type ToolHandler, type ToolModule } from "./context.js";
 import { getDefaultSession, type AuditSession } from "../session.js";
 import type { ToolResult, ToolDefinition } from "./types.js";
@@ -14,6 +15,7 @@ export type { ToolResult, ToolDefinition };
 // One line per new tool module (each lives in its own file).
 const TOOL_MODULES: ToolModule[] = [
   loadArtifactTool,
+  checkIdentityValuesTool,
 ];
 
 const HANDLERS: Record<string, ToolHandler> = {

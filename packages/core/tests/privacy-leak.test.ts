@@ -1,0 +1,134 @@
+import { describe, it, expect } from "vitest";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+import { executeTool, TOOL_NAMES } from "../src/tools/registry.js";
+import { createSession } from "../src/session.js";
+
+const FIXTURE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "fixtures/privacy/saml-response-personal.xml",
+);
+const XML = readFileSync(FIXTURE, "utf-8");
+const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const SIG = "c2lnbmF0dXJlLXZhbHVlLXNlY3JldA";
+const JWT = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({
+  iss: "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0",
+  aud: "api://app",
+  sub: "00u1abcd",
+  email: "Jane.Doe@contoso.com",
+  name: "Jane Doeberg",
+  groups: ["Finance-Admins"],
+  exp: 1900000000,
+})}.${SIG}`;
+const SECRETS = [
+  "Jane.Doe", "jane.doe", "Jane Doeberg", "Doeberg", "Finance-Admins", "VPN Users",
+  "GlobalReader", "203.0.113.42", "415 555 0134", "SIGVALUEzzz123", "00u1abcd",
+  "sess-cookie-value", "Bearer eyJ", JWT, SIG,
+];
+const TENANT = "11111111-2222-3333-4444-555555555555";
+const ISSUER = "https://dev-123456.okta.com/app/exk1abc/sso/saml/metadata";
+const FREE = "User Jane.Doe@contoso.com from 203.0.113.42 failed";
+
+function assertClean(label: string, value: unknown): string {
+  const json = JSON.stringify(value);
+  for (const s of SECRETS) {
+    if (json.includes(s)) throw new Error(`${label} leaked ${JSON.stringify(s)}: ${json.slice(0, 600)}`);
+  }
+  return json;
+}
+
+describe("privacy leak test", () => {
+  it("no tool result or error contains a secret", async () => {
+    const session = createSession({ allowedRoots: null, env: {} });
+    const called = new Set<string>();
+    const outputs: string[] = [];
+    const failures: string[] = [];
+    const call = async (name: string, input: Record<string, unknown>) => {
+      called.add(name);
+      const r = await executeTool(name, input, { session });
+      outputs.push(assertClean(`${name} ${JSON.stringify(Object.keys(input))}`, r));
+      if (!r.success) failures.push(`${name}: ${r.error}`);
+      return r;
+    };
+
+    const loaded = await call("load_artifact", { path: FIXTURE });
+    const id = (loaded as any).data.artifact_id as string;
+    const jwtLoaded = session.addArtifact(JWT);
+    const b64Xml = session.addArtifact(Buffer.from(XML).toString("base64"));
+
+    for (const src of [{ artifact_id: id }, { path: FIXTURE }]) {
+      await call("parse_saml_response", src);
+      await call("check_identity_values", {
+        ...src,
+        expectedUser: "jane.doe@contoso.com",
+        expectedGroups: ["Finance-Admins", "Payroll"],
+      });
+    }
+    await call("parse_saml_response", { xml: XML });
+    await call("check_identity_values", { content: XML, expectedUser: "jane.doe@contoso.com" });
+    await call("decode_saml_assertion", { artifact_id: b64Xml.id });
+    await call("decode_saml_assertion", { base64: Buffer.from(XML).toString("base64") });
+    await call("load_artifact", { path: "/nonexistent/Jane.Doe@contoso.com.xml" });
+
+    for (const src of [{ artifact_id: jwtLoaded.id }, { token: JWT }]) {
+      await call("decode_jwt", src);
+    }
+    await call("validate_oidc_claims", {
+      artifact_id: jwtLoaded.id,
+      expectedIssuer: "Jane.Doe@contoso.com",
+      expectedAudience: "Jane.Doe",
+    });
+    await call("validate_oidc_claims", {
+      payload: { sub: "00u1abcd", email: "Jane.Doe@contoso.com", iss: "x", aud: "y", exp: 1 },
+    });
+    await call("check_identity_values", { artifact_id: jwtLoaded.id, expectedUser: "jane.doe@contoso.com" });
+    await call("check_identity_values", {
+      content: JWT,
+      expectedUser: "jane.doe@contoso.com",
+      expectedGroups: ["Finance-Admins"],
+    });
+
+    await call("validate_saml_conditions", { notBefore: FREE, notOnOrAfter: FREE });
+    await call("lookup_error_code", { code: FREE });
+    await call("compare_metadata", {
+      idpEntityId: FREE,
+      spEntityId: "Jane.Doe@contoso.com",
+      assertionIssuer: FREE,
+      assertionAudience: ["Jane.Doe@contoso.com"],
+      assertionDestination: FREE,
+      assertionNameIdFormat: FREE,
+      spAcsUrl: FREE,
+    });
+    await call("generate_diagnosis_report", {
+      summary: FREE,
+      protocol: "saml",
+      issues: [{ severity: "HIGH", title: FREE, detail: FREE, affectedSystem: "idp", remediation: [FREE] }],
+    });
+    await call("parse_idp_metadata", { xml: `<EntityDescriptor><IDPSSODescriptor/>${FREE}</EntityDescriptor>` });
+    await call("parse_sp_metadata", { xml: `<EntityDescriptor><SPSSODescriptor/>${FREE}</EntityDescriptor>` });
+
+    assertClean(
+      "masker.deep headers",
+      session.masker.deep({ headers: { Cookie: "sess-cookie-value", Authorization: "Bearer eyJabc" } }),
+    );
+
+    expect(new Set(called)).toEqual(new Set(TOOL_NAMES));
+    // Errors pass the leak check trivially, so only the deliberately failing calls may fail.
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toMatch(/^load_artifact:/);
+
+    const all = outputs.join("\n");
+    expect(all).toContain(TENANT);
+    expect(all).toContain(ISSUER);
+    expect(all).toContain("http://schemas.xmlsoap.org/claims/groups");
+  });
+
+  it("unmask restores local values", async () => {
+    const session = createSession({ allowedRoots: null, env: {} });
+    const r = await executeTool("parse_saml_response", { path: FIXTURE }, { session });
+    const local = session.unmask(JSON.stringify(r));
+    expect(local).toContain("jane.doe@contoso.com");
+    expect(local).toContain("Finance-Admins");
+  });
+});
