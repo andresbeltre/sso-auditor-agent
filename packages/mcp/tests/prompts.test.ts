@@ -71,6 +71,14 @@ describe("mcp prompts", () => {
     await expect(client.getPrompt({ name: "audit_files" })).rejects.toMatchObject({ code: -32602 });
   });
 
+  it("audit_files with no usable paths is an error", async () => {
+    for (const paths of [",", "\n", " , \n "]) {
+      await expect(client.getPrompt({ name: "audit_files", arguments: { paths } })).rejects.toMatchObject({
+        code: -32602,
+      });
+    }
+  });
+
   it("unknown prompt is an error", async () => {
     await expect(client.getPrompt({ name: "nope" })).rejects.toMatchObject({ code: -32602 });
   });

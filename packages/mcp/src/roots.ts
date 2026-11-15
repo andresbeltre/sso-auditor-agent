@@ -12,13 +12,18 @@ import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 export async function listClientRoots(server: Server): Promise<string[] | undefined> {
   if (!server.getClientCapabilities()?.roots) return undefined;
   const { roots } = await server.listRoots();
+  return rootUrisToPaths(roots);
+}
+
+/** Convert root URIs to local paths, skipping non-file:// and unconvertible URIs. */
+export function rootUrisToPaths(roots: ReadonlyArray<{ uri: string }>): string[] {
   const paths: string[] = [];
   for (const root of roots) {
     if (!root.uri.startsWith("file://")) continue;
     try {
       paths.push(fileURLToPath(root.uri));
     } catch {
-      // Malformed file URI: skip it.
+      // Not a local path (for example a remote host): skip it.
     }
   }
   return paths;

@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ListRootsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createServer } from "../src/server.js";
-import { listClientRoots } from "../src/roots.js";
+import { listClientRoots, rootUrisToPaths } from "../src/roots.js";
 
 const closers: Array<() => Promise<void>> = [];
 
@@ -39,5 +39,16 @@ describe("listClientRoots", () => {
   it("returns undefined without the roots capability", async () => {
     const server = await connect(new Client({ name: "c", version: "0.0.0" }));
     expect(await listClientRoots(server)).toBeUndefined();
+  });
+});
+
+describe("rootUrisToPaths", () => {
+  it("keeps local file:// roots and skips others and malformed URIs", () => {
+    const roots = [
+      { uri: "file:///tmp/case-1" },
+      { uri: "https://example.com/x" },
+      { uri: "file://remote-host/share" },
+    ];
+    expect(rootUrisToPaths(roots)).toEqual([fileURLToPath("file:///tmp/case-1")]);
   });
 });

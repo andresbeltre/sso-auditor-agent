@@ -99,6 +99,9 @@ function triage(args: Record<string, string>, tools: ReadonlySet<string>): GetPr
 
 function audit(args: Record<string, string>, tools: ReadonlySet<string>): GetPromptResult {
   const paths = splitPaths(args.paths ?? "");
+  if (paths.length === 0) {
+    throw new McpError(ErrorCode.InvalidParams, "Argument paths contains no file paths");
+  }
   const handling = tools.has("load_artifact")
     ? "For each path, call `load_artifact` and pass the returned artifact ids to the analysis tools. File contents stay out of the conversation."
     : [
@@ -169,7 +172,9 @@ export function renderPrompt(
       return triage(values, availableTools);
     case "audit_files":
       return audit(values, availableTools);
-    default:
+    case "next_evidence":
       return evidence(values, availableTools);
+    default:
+      throw new McpError(ErrorCode.InvalidParams, `Unknown prompt: ${name}`);
   }
 }
