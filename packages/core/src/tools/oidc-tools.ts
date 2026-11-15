@@ -1,16 +1,43 @@
 import { decodeJwt } from "../parsers/jwt.js";
+import { maskClaims, maskDecodedJwt } from "../masking/shapes.js";
+import { PASTED_NOTE, resolveArtifactInput, withArtifact, type ResolvedInput, type ToolContext } from "./context.js";
 import type { ToolResult } from "./types.js";
 
-export function handleDecodeJwt(input: Record<string, unknown>): ToolResult {
-  const token = input["token"];
-  if (typeof token !== "string" || !token.trim()) {
-    return { success: false, error: "'token' must be a non-empty string" };
-  }
-  return { success: true, data: decodeJwt(token.trim()) };
+export async function handleDecodeJwt(
+  input: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const r = await resolveArtifactInput(input, ctx, "token");
+  if ("error" in r) return { success: false, error: r.error };
+  const decoded = maskDecodedJwt(decodeJwt(r.content.trim()), ctx.session.masker);
+  return { success: true, data: withArtifact(decoded, r) };
 }
 
-export function handleValidateOidcClaims(input: Record<string, unknown>): ToolResult {
-  const payload = input["payload"];
+export async function handleValidateOidcClaims(
+  input: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const m = ctx.session.masker;
+  const given = input["payload"];
+  let resolved: ResolvedInput;
+  let payload: unknown;
+  if (given !== null && typeof given === "object" && !Array.isArray(given)) {
+    if (input["artifact_id"] !== undefined || input["path"] !== undefined) {
+      return { success: false, error: 'Provide exactly one of "artifact_id", "path" or "payload".' };
+    }
+    const artifact = ctx.session.addArtifact(JSON.stringify(given), { origin: "pasted" });
+    resolved = { content: artifact.content, artifact, pasted: true };
+    payload = given;
+  } else {
+    const r = await resolveArtifactInput(input, ctx, "payload");
+    if ("error" in r) return { success: false, error: r.error };
+    resolved = r;
+    const decoded = decodeJwt(r.content.trim());
+    if (decoded.decodeError !== null) {
+      return { success: false, error: `Artifact is not a decodable JWT: ${decoded.decodeError.split(": ")[0]}` };
+    }
+    payload = decoded.payload;
+  }
   if (!payload || typeof payload !== "object") {
     return { success: false, error: "'payload' must be a JWT payload object" };
   }
@@ -85,15 +112,20 @@ export function handleValidateOidcClaims(input: Record<string, unknown>): ToolRe
     data: {
       valid: issues.length === 0,
       issueCount: issues.length,
-      issues,
-      checkedClaims: {
-        iss: claims["iss"] ?? null,
-        sub: claims["sub"] ?? null,
-        aud: claims["aud"] ?? null,
-        exp: claims["exp"] ?? null,
-        nbf: claims["nbf"] ?? null,
-        iat: claims["iat"] ?? null,
-      },
+      issues: issues.map((i) => ({ ...i, expected: m.text(i.expected), actual: m.text(i.actual) })),
+      checkedClaims: maskClaims(
+        {
+          iss: claims["iss"] ?? null,
+          sub: claims["sub"] ?? null,
+          aud: claims["aud"] ?? null,
+          exp: claims["exp"] ?? null,
+          nbf: claims["nbf"] ?? null,
+          iat: claims["iat"] ?? null,
+        },
+        m,
+      ),
+      artifact_id: resolved.artifact.id,
+      ...(resolved.pasted ? { privacyNote: PASTED_NOTE } : {}),
     },
   };
 }
