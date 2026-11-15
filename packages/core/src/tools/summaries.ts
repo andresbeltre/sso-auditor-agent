@@ -4,6 +4,11 @@ import { maskSamlParsed } from "../masking/shapes.js";
 import { decodeBase64Saml, parseSamlXml } from "../parsers/saml.js";
 import { parseIdpMetadata, parseSpMetadata } from "../parsers/metadata.js";
 import { decodeJwt } from "../parsers/jwt.js";
+import { lookupErrorCode } from "../validators/error-codes.js";
+
+// A short single-line file is shown only if it is a known error code or has a strict code shape.
+const CODE_SHAPE =
+  /^(AADSTS\d+|[A-Z][A-Za-z]*\d{3,}|[a-z]+(?:_[a-z]+)+|urn:oasis:names:tc:SAML:[\d.]+:status:\w+)$/;
 
 export function summarizeArtifact(a: StoredArtifact, m: Masker): Record<string, unknown> {
   switch (a.type) {
@@ -67,8 +72,14 @@ export function summarizeArtifact(a: StoredArtifact, m: Masker): Record<string, 
           .map(([k]) => k),
       };
     }
-    case "error_code":
-      return { code: m.text(a.content.trim()) };
+    case "error_code": {
+      const t = a.content.trim();
+      if (lookupErrorCode(t) !== null || CODE_SHAPE.test(t)) return { code: m.text(t) };
+      return {
+        length: t.length,
+        note: "Short text; not shown. If it is an error code, pass it to lookup_error_code.",
+      };
+    }
     default:
       return {
         lines: a.content.split(/\r?\n/).length,

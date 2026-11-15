@@ -1,6 +1,6 @@
 import type { AuditSession } from "../session.js";
 import type { StoredArtifact } from "../artifacts/store.js";
-import { ArtifactLoadError } from "../artifacts/files.js";
+import { ArtifactLoadError, MAX_ARTIFACT_BYTES } from "../artifacts/files.js";
 import type { ToolDefinition, ToolResult } from "./types.js";
 
 export interface ToolContext {
@@ -68,6 +68,12 @@ export async function resolveArtifactInput(
     }
   }
   const content = pasted as string;
+  const bytes = Buffer.byteLength(content, "utf-8");
+  if (bytes > MAX_ARTIFACT_BYTES) {
+    return {
+      error: `Pasted content is ${(bytes / (1024 * 1024)).toFixed(1)} MB; the limit is 10 MB. Save it to a file and use load_artifact.`,
+    };
+  }
   const artifact = ctx.session.addArtifact(content, { origin: "pasted" });
   return { content: artifact.content, artifact, pasted: true };
 }

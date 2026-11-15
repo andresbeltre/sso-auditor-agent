@@ -70,6 +70,8 @@ const PERSON_NAMES = new Set([
   "sn",
   "nickname",
   "manager",
+  "familyname",
+  "middlename",
 ]);
 const USER_NAMES = new Set([
   "nameidentifier",
@@ -77,6 +79,7 @@ const USER_NAMES = new Set([
   "uid",
   "userid",
   "employeeid",
+  "onpremsid",
   "samaccountname",
   "sub",
   "oid",
@@ -110,6 +113,8 @@ export function classifyAttribute(name: string): AttributeClass {
   return "value";
 }
 
+const OID_KEYS: ReadonlySet<string> = new Set(["attributeNames", "attribute", "source", "name", "friendlyName"]);
+
 const EMAIL_LIKE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 function escapeRegExp(s: string): string {
@@ -128,7 +133,7 @@ export class Masker {
     this.salt = opts.salt ?? randomBytes(16);
   }
 
-  private record(mask: string, raw: string): void {
+  private record(mask: string, raw: string, redact = true): void {
     const trimmed = raw.trim();
     let set = this.maskToRaws.get(mask);
     if (!set) {
@@ -136,9 +141,12 @@ export class Masker {
       this.maskToRaws.set(mask, set);
     }
     set.add(trimmed);
+    // `value`-kind raws (unknown attribute values) stay resolvable but are never redacted
+    // globally: they can equal structure we keep, such as an issuer URL.
+    if (!redact) return;
+    if (!this.rawToMask.has(trimmed) || !this.rawToMask.has(raw)) this.redactRe = null;
     this.rawToMask.set(trimmed, mask);
     this.rawToMask.set(raw, mask);
-    this.redactRe = null;
   }
 
   token(kind: MaskKind, raw: string): string {
@@ -147,7 +155,7 @@ export class Masker {
     if (trimmed === "") return raw;
     const h = createHmac("sha256", this.salt).update(`${kind}\0${trimmed}`).digest("hex").slice(0, 8);
     const mask = `${kind}_${h}`;
-    this.record(mask, raw);
+    this.record(mask, raw, kind !== "value");
     return mask;
   }
 
@@ -216,13 +224,17 @@ export class Masker {
     return this.redactRe;
   }
 
-  deep(value: unknown): unknown {
-    if (typeof value === "string") return this.text(value);
-    if (Array.isArray(value)) return value.map((v) => this.deep(v));
+  deep(value: unknown, key?: string): unknown {
+    if (typeof value === "string") {
+      // Attribute names such as the OID 2.5.4.42 are kept (spec); they only look like IPs.
+      if (key !== undefined && OID_KEYS.has(key) && /^\d+(\.\d+)+$/.test(value)) return value;
+      return this.text(value);
+    }
+    if (Array.isArray(value)) return value.map((v) => this.deep(v, key));
     if (value !== null && typeof value === "object" && !(value instanceof Date)) {
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-        out[k] = isAlwaysRemovedKey(k) ? REMOVED : this.deep(v);
+        out[k] = isAlwaysRemovedKey(k) ? REMOVED : this.deep(v, k);
       }
       return out;
     }

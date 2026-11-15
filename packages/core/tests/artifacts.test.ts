@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import {
-  mkdtempSync, writeFileSync, rmSync, symlinkSync, truncateSync, readFileSync,
+  mkdtempSync, writeFileSync, rmSync, symlinkSync, truncateSync, readFileSync, mkdirSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
@@ -119,6 +119,56 @@ describe("artifact store and paths", () => {
     const bad = createSession({ env: { SSO_AUDITOR_ALLOWED_DIRS: "relative/dir" } });
     const e2 = await failure(bad.loadFile(join(dir, "a.xml")));
     expect(e2.message).toContain("SSO_AUDITOR_ALLOWED_DIRS");
+  });
+
+  it("refuses ../ traversal out of the root", async () => {
+    const base = tmp();
+    mkdirSync(join(base, "root"));
+    mkdirSync(join(base, "other"));
+    writeFileSync(join(base, "other", "a.xml"), idpFixture);
+    const s = createSession({ allowedRoots: [join(base, "root")], env: {} });
+    const e = await failure(s.loadFile(join(base, "root", "../other/a.xml")));
+    expect(e.message).toContain("outside");
+  });
+
+  it("refuses a sibling directory sharing the root's name prefix", async () => {
+    const base = tmp();
+    mkdirSync(join(base, "x"));
+    mkdirSync(join(base, "x-evil"));
+    writeFileSync(join(base, "x-evil", "a.xml"), idpFixture);
+    const s = createSession({ allowedRoots: [join(base, "x")], env: {} });
+    const e = await failure(s.loadFile(join(base, "x-evil", "a.xml")));
+    expect(e.message).toContain("outside");
+  });
+
+  it("accepts a file of exactly the maximum size", async () => {
+    const dir = tmp();
+    const f = join(dir, "exact.txt");
+    writeFileSync(f, "a".repeat(MAX_ARTIFACT_BYTES));
+    const s = createSession({ allowedRoots: [dir], env: {} });
+    await expect(s.loadFile(f)).resolves.toBeDefined();
+  });
+
+  it("requires both roots and SSO_AUDITOR_ALLOWED_DIRS to allow the path", async () => {
+    const dir = tmp();
+    const dirs2 = tmp();
+    writeFileSync(join(dir, "a.xml"), idpFixture);
+    const s = createSession({ allowedRoots: [dir], env: { SSO_AUDITOR_ALLOWED_DIRS: dirs2 } });
+    const e = await failure(s.loadFile(join(dir, "a.xml")));
+    expect(e.message).toContain("SSO_AUDITOR_ALLOWED_DIRS");
+  });
+
+  it("refuses a NUL in the path", async () => {
+    const e = await failure(createSession({ env: {} }).loadFile("/tmp/a\0b.xml"));
+    expect(e.message).toContain("NUL");
+  });
+
+  it("refuses a directory inside the root as not a regular file", async () => {
+    const dir = tmp();
+    mkdirSync(join(dir, "sub"));
+    const s = createSession({ allowedRoots: [dir], env: {} });
+    const e = await failure(s.loadFile(join(dir, "sub")));
+    expect(e.message).toContain("not a regular file");
   });
 
   it("refuses files over 10 MB", async () => {

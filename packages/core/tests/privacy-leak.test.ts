@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import path from "node:path";
+import path, { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { executeTool, TOOL_NAMES } from "../src/tools/registry.js";
 import { createSession } from "../src/session.js";
 
@@ -21,7 +22,19 @@ const JWT = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({
   groups: ["Finance-Admins"],
   exp: 1900000000,
 })}.${SIG}`;
+const JWT2 = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({
+  iss: "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0",
+  aud: "api://app",
+  Email: "Ruth.Kellerman@contoso.com",
+  given_Name: "Ruthann",
+  displayName: "Ruthann Kellerman",
+  onprem_sid: "S-1-5-21-1111-2222-3333-4444",
+  employee_id: "EMP-778899",
+  exp: 1900000000,
+})}.${SIG}`;
 const SECRETS = [
+  '"Jane"', "Ruth.Kellerman", "Ruthann", "Kellerman", "S-1-5-21-1111-2222-3333-4444", "EMP-778899",
+  "rt_9f8e7d6c5b4a3f2e1d0c9b8a", "_sessidx_SECRET42", "SigValueXYZ987",
   "Jane.Doe", "jane.doe", "Jane Doeberg", "Doeberg", "Finance-Admins", "VPN Users",
   "GlobalReader", "203.0.113.42", "415 555 0134", "SIGVALUEzzz123", "00u1abcd",
   "sess-cookie-value", "Bearer eyJ", JWT, SIG,
@@ -70,6 +83,26 @@ describe("privacy leak test", () => {
     await call("decode_saml_assertion", { artifact_id: b64Xml.id });
     await call("decode_saml_assertion", { base64: Buffer.from(XML).toString("base64") });
     await call("load_artifact", { path: "/nonexistent/Jane.Doe@contoso.com.xml" });
+
+    // C1: single-line files must not be echoed by load_artifact.
+    const tmpDir = mkdtempSync(join(tmpdir(), "sso-leak-"));
+    try {
+      for (const [f, text] of [["name.txt", "Jane Doeberg"], ["tok.txt", "rt_9f8e7d6c5b4a3f2e1d0c9b8a"]] as const) {
+        writeFileSync(join(tmpDir, f), text);
+        await call("load_artifact", { path: join(tmpDir, f) });
+      }
+      writeFileSync(join(tmpDir, "code.txt"), "AADSTS50105");
+      const codeRes = await call("load_artifact", { path: join(tmpDir, "code.txt") });
+      expect(JSON.stringify(codeRes)).toContain("AADSTS50105");
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+
+    // I1: claim-name variants.
+    const jwt2Loaded = session.addArtifact(JWT2);
+    await call("decode_jwt", { artifact_id: jwt2Loaded.id });
+    await call("decode_jwt", { token: JWT2 });
+    await call("load_artifact", { path: FIXTURE });
 
     for (const src of [{ artifact_id: jwtLoaded.id }, { token: JWT }]) {
       await call("decode_jwt", src);
@@ -122,6 +155,20 @@ describe("privacy leak test", () => {
     expect(all).toContain(TENANT);
     expect(all).toContain(ISSUER);
     expect(all).toContain("http://schemas.xmlsoap.org/claims/groups");
+  });
+
+  it("masking off still removes signature values and session indexes", async () => {
+    const session = createSession({ mask: false, allowedRoots: null, env: {} });
+    const xml = `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:Signature><ds:SignatureValue>SigValueXYZ987</ds:SignatureValue></ds:Signature><saml:Assertion><saml:AuthnStatement SessionIndex="_sessidx_SECRET42"/></saml:Assertion></samlp:Response>`;
+    const r = await executeTool(
+      "decode_saml_assertion",
+      { base64: Buffer.from(xml).toString("base64") },
+      { session },
+    );
+    expect(r.success).toBe(true);
+    const json = JSON.stringify(r);
+    expect(json).not.toContain("SigValueXYZ987");
+    expect(json).not.toContain("_sessidx_SECRET42");
   });
 
   it("unmask restores local values", async () => {

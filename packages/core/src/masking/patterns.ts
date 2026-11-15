@@ -30,13 +30,33 @@ function isIpv6(candidate: string): boolean {
   return groups.length >= 2 && groups.length <= 7;
 }
 
+// URL and URN spans (ACS/SSO/SLO URLs, entity IDs) are structure: kept out of IP and phone masking.
+const PROTECTED_SPAN_RE = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+|\burn:[^\s"'<>]+/gi;
+const NAME_ATTR_BEFORE_RE = /(?:Friendly)?Name=["']$/i;
+
+function maskIpAndPhone(
+  segment: string,
+  onMatch: (kind: "email" | "ip" | "phone", raw: string) => string,
+): string {
+  // A bare dotted number right after Name=" is an attribute OID, not an address.
+  let out = segment.replace(IPV4_RE, (m, ...rest) => {
+    const offset = rest[rest.length - 2] as number;
+    return NAME_ATTR_BEFORE_RE.test(segment.slice(0, offset)) ? m : onMatch("ip", m);
+  });
+  out = out.replace(IPV6_RE, (m) => (isIpv6(m) ? onMatch("ip", m) : m));
+  return out.replace(PHONE_RE, (m) => onMatch("phone", m));
+}
+
 export function maskPatterns(
   text: string,
   onMatch: (kind: "email" | "ip" | "phone", raw: string) => string,
 ): string {
-  let out = text.replace(EMAIL_RE, (m) => onMatch("email", m));
-  out = out.replace(IPV4_RE, (m) => onMatch("ip", m));
-  out = out.replace(IPV6_RE, (m) => (isIpv6(m) ? onMatch("ip", m) : m));
-  out = out.replace(PHONE_RE, (m) => onMatch("phone", m));
-  return out;
+  const withEmails = text.replace(EMAIL_RE, (m) => onMatch("email", m));
+  let out = "";
+  let last = 0;
+  for (const span of withEmails.matchAll(PROTECTED_SPAN_RE)) {
+    out += maskIpAndPhone(withEmails.slice(last, span.index), onMatch) + span[0];
+    last = span.index + span[0].length;
+  }
+  return out + maskIpAndPhone(withEmails.slice(last), onMatch);
 }

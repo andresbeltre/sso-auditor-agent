@@ -62,7 +62,22 @@ async function realDirs(dirs: readonly string[]): Promise<string[]> {
 
 function isInside(root: string, target: string): boolean {
   const rel = path.relative(root, target);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel));
+}
+
+async function resolveViaParent(filePath: string): Promise<string> {
+  let current = path.resolve(filePath);
+  const rest: string[] = [];
+  for (;;) {
+    try {
+      return path.join(await realpath(current), ...rest);
+    } catch {
+      const parent = path.dirname(current);
+      if (parent === current) return path.resolve(filePath);
+      rest.unshift(path.basename(current));
+      current = parent;
+    }
+  }
 }
 
 export async function readArtifactFile(filePath: string, policy: PathPolicy): Promise<string> {
@@ -76,38 +91,45 @@ export async function readArtifactFile(filePath: string, policy: PathPolicy): Pr
   if (!path.isAbsolute(filePath)) fail("only absolute paths are accepted");
   if (policy.allowedDirsError) fail(policy.allowedDirsError);
 
+  // Containment comes before any stat/size/type check so files outside the allowed
+  // folders reveal nothing (not even whether they exist).
+  const checkInside = async (target: string): Promise<void> => {
+    if (policy.roots !== null) {
+      if (policy.roots.length === 0) fail("the client shared no folders (MCP roots)");
+      const roots = await realDirs(policy.roots);
+      if (!roots.some((r) => isInside(r, target))) {
+        fail("outside the folders the client shared (MCP roots)");
+      }
+    }
+    if (policy.allowedDirs !== null) {
+      const dirs = await realDirs(policy.allowedDirs);
+      if (!dirs.some((d) => isInside(d, target))) fail("outside SSO_AUDITOR_ALLOWED_DIRS");
+    }
+  };
+
   let real: string;
   try {
     real = await realpath(filePath);
   } catch (err) {
+    // The file cannot be resolved: judge the location by its nearest existing parent.
+    await checkInside(await resolveViaParent(filePath));
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ENOENT" || code === "ENOTDIR") return fail("file not found");
     if (code === "EACCES" || code === "EPERM") return fail("permission denied");
     return fail("cannot be read");
   }
+  await checkInside(real);
 
-  let size: number;
+  let st;
   try {
-    const st = await stat(real);
-    if (!st.isFile()) return fail("not a regular file");
-    size = st.size;
+    st = await stat(real);
   } catch {
     return fail("cannot be read");
   }
+  if (!st.isFile()) return fail("not a regular file");
+  const size = st.size;
   if (size > MAX_ARTIFACT_BYTES) {
     fail(`file is ${(size / (1024 * 1024)).toFixed(1)} MB; the limit is 10 MB`);
-  }
-
-  if (policy.roots !== null) {
-    if (policy.roots.length === 0) fail("the client shared no folders (MCP roots)");
-    const roots = await realDirs(policy.roots);
-    if (!roots.some((r) => isInside(r, real))) {
-      fail("outside the folders the client shared (MCP roots)");
-    }
-  }
-  if (policy.allowedDirs !== null) {
-    const dirs = await realDirs(policy.allowedDirs);
-    if (!dirs.some((d) => isInside(d, real))) fail("outside SSO_AUDITOR_ALLOWED_DIRS");
   }
 
   let text: string;

@@ -1,6 +1,6 @@
 import type { ParsedSamlResponse } from "../parsers/saml.js";
 import type { DecodedJwt } from "../parsers/jwt.js";
-import { REMOVED, type Masker } from "./masker.js";
+import { REMOVED, classifyAttribute, type Masker } from "./masker.js";
 
 export function maskSamlParsed(p: ParsedSamlResponse, m: Masker): ParsedSamlResponse {
   return {
@@ -42,10 +42,18 @@ function mapValue(v: unknown, fn: (s: string) => string): unknown {
   return REMOVED;
 }
 
+// Claims that carry protocol structure, never personal data.
+const KEPT_CLAIMS: ReadonlySet<string> = new Set(
+  ["iss", "aud", "tid", "azp", "appid", "ver", "scp", "amr", "acr", "nonce", "iat", "exp", "nbf",
+   "authtime", "athash", "chash", "idp", "uti"],
+);
+
 export function maskClaims(claims: Record<string, unknown>, m: Masker): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(claims)) {
-    switch (k) {
+    // Claim names vary in case and separators (given_Name, Family-Name): match on a normalised key.
+    const n = k.toLowerCase().replace(/[-_]/g, "");
+    switch (n) {
       case "sub":
       case "oid":
       case "puid":
@@ -54,16 +62,16 @@ export function maskClaims(claims: Record<string, unknown>, m: Masker): Record<s
         break;
       case "email":
       case "upn":
-      case "preferred_username":
-      case "unique_name":
-      case "login_hint":
+      case "preferredusername":
+      case "uniquename":
+      case "loginhint":
         out[k] = mapValue(v, (s) => m.identifier(s));
         break;
       case "name":
-      case "given_name":
-      case "family_name":
+      case "givenname":
+      case "familyname":
       case "nickname":
-      case "middle_name":
+      case "middlename":
         out[k] = mapValue(v, (s) => m.token("person", s));
         break;
       case "groups":
@@ -76,14 +84,20 @@ export function maskClaims(claims: Record<string, unknown>, m: Masker): Record<s
       case "ipaddr":
         out[k] = mapValue(v, (s) => m.token("ip", s));
         break;
-      case "phone_number":
+      case "phonenumber":
         out[k] = mapValue(v, (s) => m.token("phone", s));
         break;
       case "sid":
         out[k] = REMOVED;
         break;
-      default:
-        out[k] = v;
+      default: {
+        const cls = classifyAttribute(n);
+        if (KEPT_CLAIMS.has(n) || cls === "value" || cls === "keep" || typeof v === "boolean") {
+          out[k] = v;
+        } else {
+          out[k] = mapValue(v, (s) => m.attributeValue(n, s));
+        }
+      }
     }
   }
   return out;
@@ -135,12 +149,19 @@ function xmlAttr(attrs: string, name: string): string | null {
   return match ? (match[1] ?? match[2] ?? null) : null;
 }
 
-/** Replaces SignatureValue content with [removed]. Applies whether or not masking is on. */
+const SESSION_INDEX_RE = /(\bSessionIndex\s*=\s*)(?:"[^"]*"|'[^']*')/g;
+
+/**
+ * Replaces SignatureValue content and SessionIndex attribute values (a session token)
+ * with [removed]. Applies whether or not masking is on.
+ */
 export function removeSignatureValues(xml: string): string {
-  return xml.replace(
-    SIGNATURE_VALUE_RE,
-    (_all, open: string, _content: string, close: string) => `${open}${REMOVED}${close}`,
-  );
+  return xml
+    .replace(
+      SIGNATURE_VALUE_RE,
+      (_all, open: string, _content: string, close: string) => `${open}${REMOVED}${close}`,
+    )
+    .replace(SESSION_INDEX_RE, (_all, lead: string) => `${lead}"${REMOVED}"`);
 }
 
 export function maskSamlXmlText(xml: string, m: Masker): string {

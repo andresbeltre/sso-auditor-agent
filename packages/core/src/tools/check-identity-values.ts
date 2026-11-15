@@ -6,8 +6,24 @@ import { ARTIFACT_INPUT_PROPERTIES, resolveArtifactInput, withArtifact, type Too
 import type { Masker } from "../masking/masker.js";
 
 const AMBIGUOUS = "ambiguous_masked_input" as const;
-type UserMatch = IdentityMatch | typeof AMBIGUOUS;
-type GroupMatch = ValueMatch | "missing" | typeof AMBIGUOUS;
+const UNKNOWN = "unknown_masked_input" as const;
+const UNKNOWN_VERDICT =
+  "A masked value was not recognised in this session; reload the artifact or pass the raw value.";
+type UserMatch = IdentityMatch | typeof AMBIGUOUS | typeof UNKNOWN;
+type GroupMatch = ValueMatch | "missing" | typeof AMBIGUOUS | typeof UNKNOWN;
+
+const MASK_TOKEN_RE = /^(user|person|group|role|ip|phone|value)_[0-9a-f]{8}$/;
+const MASKED_EMAIL_RE = /^.\*\*\*@/;
+
+/** A mask-shaped input that this session never produced (stale or from another session). */
+function isUnknownMasked(input: string, m: Masker, r: { value: string; ambiguous: boolean }): boolean {
+  return m.enabled && !r.ambiguous && r.value === input && (MASK_TOKEN_RE.test(input) || MASKED_EMAIL_RE.test(input));
+}
+
+// An OID-like attribute name would be read as an IP by free-text masking; urn:oid: keeps it intact.
+function attrLabel(name: string): string {
+  return /^\d+(\.\d+)+$/.test(name) ? `urn:oid:${name}` : name;
+}
 
 const RANK: ValueMatch[] = ["exact", "case_only", "whitespace_only", "case_and_whitespace", "different"];
 
@@ -42,6 +58,8 @@ function userVerdict(label: string, m: UserMatch): string | null {
       return `Expected user does not match ${label}.`;
     case AMBIGUOUS:
       return `Expected user is a masked value that matches more than one real value; pass the raw value instead (compared to ${label}).`;
+    case UNKNOWN:
+      return null;
   }
 }
 
@@ -57,6 +75,8 @@ function groupVerdict(token: string, source: string, m: GroupMatch): string | nu
       return `Group ${token} matches the '${source}' attribute ${MATCH_WORDS[m]}.`;
     case AMBIGUOUS:
       return `Group ${token} is a masked value that matches more than one real value; pass the raw value instead.`;
+    case UNKNOWN:
+      return null;
     default:
       return null;
   }
@@ -74,13 +94,19 @@ function groupsOf(
   present: string[],
   m: Masker,
   verdicts: string[],
+  unknownSeen: { value: boolean },
 ) {
   const expected = expectedGroups.map((raw) => {
     const r = m.resolve(raw);
-    const token = m.token("group", r.value);
-    const match: GroupMatch = r.ambiguous
-      ? AMBIGUOUS
-      : ((x) => (x === "different" ? "missing" : x))(best(r.value, present));
+    const unknown = isUnknownMasked(raw, m, r);
+    if (unknown) unknownSeen.value = true;
+    // A token the session produced (group_, role_, ...) is echoed as given, keeping its kind.
+    const token = unknown || r.value !== raw || r.ambiguous ? raw : m.token("group", r.value);
+    const match: GroupMatch = unknown
+      ? UNKNOWN
+      : r.ambiguous
+        ? AMBIGUOUS
+        : ((x) => (x === "different" ? "missing" : x))(best(r.value, present));
     const v = source === null ? null : groupVerdict(token, source, match);
     if (v) verdicts.push(v);
     return { group: token, match, raw: r.ambiguous ? null : r.value };
@@ -150,6 +176,7 @@ export const checkIdentityValuesTool: ToolModule = {
     const wantGroups = expectedGroups.length > 0 || groupAttribute !== null;
 
     const verdicts: string[] = [];
+    const unknownSeen = { value: false };
     const out: Record<string, unknown> = {};
     const facts: Facts = { userCandidates: [], groupSource: null, groupValues: [] };
 
@@ -208,7 +235,7 @@ export const checkIdentityValuesTool: ToolModule = {
       };
       if (hasWs) verdicts.push("NameID has leading or trailing whitespace.");
       for (const a of matchesAttributes) {
-        verdicts.push(`NameID is fed by attribute '${a.attribute}' (${a.match.replace(/_/g, " ")} match).`);
+        verdicts.push(`NameID is fed by attribute '${attrLabel(a.attribute)}' (${a.match.replace(/_/g, " ")} match).`);
       }
       if (groupAttribute !== null) {
         facts.groupSource = groupAttribute;
@@ -226,9 +253,15 @@ export const checkIdentityValuesTool: ToolModule = {
     }
 
     if (expectedUser !== null) {
+      const expectedUserUnknown = isUnknownMasked(expectedUserRaw as string, m, expectedUser);
+      if (expectedUserUnknown) unknownSeen.value = true;
       const entries = facts.userCandidates.map((c) => {
-        const match: UserMatch = expectedUser.ambiguous ? AMBIGUOUS : compareIdentity(expectedUser.value, c.value);
-        const v = userVerdict(c.comparedTo === "NameID" ? "NameID" : `'${c.comparedTo}'`, match);
+        const match: UserMatch = expectedUserUnknown
+          ? UNKNOWN
+          : expectedUser.ambiguous
+            ? AMBIGUOUS
+            : compareIdentity(expectedUser.value, c.value);
+        const v = userVerdict(c.comparedTo === "NameID" ? "NameID" : `'${attrLabel(c.comparedTo)}'`, match);
         if (v) verdicts.push(v);
         return { comparedTo: c.comparedTo, match };
       });
@@ -237,9 +270,10 @@ export const checkIdentityValuesTool: ToolModule = {
     }
 
     if (wantGroups) {
-      out["groups"] = groupsOf(expectedGroups, facts.groupSource, facts.groupValues, m, verdicts);
+      out["groups"] = groupsOf(expectedGroups, facts.groupSource, facts.groupValues, m, verdicts, unknownSeen);
     }
 
+    if (unknownSeen.value) verdicts.push(UNKNOWN_VERDICT);
     return { success: true, data: withArtifact({ ...out, verdicts }, r) };
   },
 };
