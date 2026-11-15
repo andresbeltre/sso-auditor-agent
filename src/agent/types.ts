@@ -57,7 +57,7 @@ export interface DiagnosisReport {
 // ── Agent state ───────────────────────────────────────────────────────────────
 
 export interface AgentState {
-  messages: Anthropic.MessageParam[];
+  messages: Anthropic.Beta.BetaMessageParam[];
   toolCalls: ToolCall[];
   iterations: number;
   report: DiagnosisReport | null;

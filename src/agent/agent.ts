@@ -5,7 +5,16 @@ import { SYSTEM_PROMPT } from "./system-prompt.js";
 import type { AgentInput, AgentState, DiagnosisReport, ToolCall } from "./types.js";
 
 const MAX_ITERATIONS = Number(process.env["AGENT_MAX_ITERATIONS"] ?? 10);
-const MODEL = process.env["ANTHROPIC_MODEL"] ?? "claude-sonnet-4-6";
+const MODEL = process.env["ANTHROPIC_MODEL"] ?? "claude-opus-5-5";
+
+type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+const EFFORT_LEVELS: readonly Effort[] = ["low", "medium", "high", "xhigh", "max"];
+const envEffort = process.env["ANTHROPIC_EFFORT"] as Effort | undefined;
+// Default "medium" (Opus 5.5's own default), set explicitly so it doesn't change with the model.
+const EFFORT: Effort = envEffort && EFFORT_LEVELS.includes(envEffort) ? envEffort : "medium";
+
+// Thinking counts toward max_tokens, so leave room for it as well as the report.
+const MAX_TOKENS = 64000;
 
 // ── Callbacks for live CLI progress ──────────────────────────────────────────
 
@@ -78,27 +87,56 @@ export async function runAgent(
     callbacks.onIteration?.(state.iterations);
 
     // ── Call Claude ────────────────────────────────────────────────────────
-    const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: 4096,
-      system: SYSTEM_PROMPT,
-      tools: TOOL_DEFINITIONS,
-      messages: state.messages,
-    });
+    // Streamed so long thinking + large tool inputs don't hit HTTP timeouts.
+    // Server-side fallbacks re-run the request on another model if a safety
+    // classifier declines it (SSO/security material can trip the cyber filter).
+    const response = await client.beta.messages
+      .stream({
+        model: MODEL,
+        max_tokens: MAX_TOKENS,
+        thinking: { type: "adaptive", display: "summarized" },
+        output_config: { effort: EFFORT },
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        system: SYSTEM_PROMPT,
+        tools: TOOL_DEFINITIONS,
+        messages: state.messages,
+      })
+      .finalMessage();
 
-    // Emit any thinking text
+    // Emit reasoning summaries and any interim text
     for (const block of response.content) {
-      if (block.type === "text" && block.text.trim()) {
+      if (block.type === "thinking" && block.thinking.trim()) {
+        callbacks.onThinking?.(block.thinking.trim());
+      } else if (block.type === "text" && block.text.trim()) {
         callbacks.onThinking?.(block.text.trim());
       }
     }
 
-    // Add assistant turn to history
+    // Declined by every model in the fallback chain: stop with an explanation.
+    if (response.stop_reason === "refusal") {
+      const category = response.stop_details?.category ?? "unspecified";
+      state.report = {
+        summary:
+          `The model declined to analyze this input (refusal category: ${category}). ` +
+          "Remove any content unrelated to the SSO failure and try again.",
+        protocol: "unknown",
+        issues: [],
+        toolCallsUsed: state.toolCalls.map((c) => c.name),
+        rawFindings: { refusal: response.stop_details ?? null },
+      };
+      break;
+    }
+
+    // Add the full assistant turn (thinking blocks included, unmodified) to history
     state.messages.push({ role: "assistant", content: response.content });
+
+    // Output was cut off: any tool input in this turn may be truncated, so don't run it.
+    if (response.stop_reason === "max_tokens") break;
 
     // Extract tool_use blocks from this response
     const toolUseBlocks = response.content.filter(
-      (b): b is Anthropic.ToolUseBlock => b.type === "tool_use"
+      (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use"
     );
 
     // No tools called → agent finished its reasoning
@@ -109,10 +147,8 @@ export async function runAgent(
       toolUseBlocks.map(async (block) => {
         callbacks.onToolCall?.(block.name);
 
-        const result = await executeTool(
-          block.name,
-          block.input as Record<string, unknown>
-        );
+        // executeTool validates the input against the tool's schema first
+        const result = await executeTool(block.name, block.input);
 
         callbacks.onToolResult?.(block.name, result.success);
 

@@ -4,6 +4,7 @@ config({ override: true }); // override shell-level empty vars with .env values
 
 import { Command } from "commander";
 import chalk from "chalk";
+import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync } from "fs";
 import { detectInputType } from "../parsers/detect.js";
 import { runAgent } from "../agent/agent.js";
@@ -111,11 +112,19 @@ program
     } catch (err: unknown) {
       clearProgress();
       const message = err instanceof Error ? err.message : String(err);
-      if (message.includes("credit balance")) {
+      if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+        console.error(chalk.red("\n  Error: API authentication failed. Check your ANTHROPIC_API_KEY.\n"));
+      } else if (err instanceof Anthropic.BadRequestError && message.includes("credit balance")) {
         console.error(chalk.red("\n  Error: Anthropic API credit balance is empty."));
         console.error(chalk.dim("  Add credits at https://console.anthropic.com → Plans & Billing\n"));
-      } else if (message.includes("authentication") || message.includes("apiKey")) {
-        console.error(chalk.red("\n  Error: API authentication failed. Check your ANTHROPIC_API_KEY.\n"));
+      } else if (err instanceof Anthropic.NotFoundError) {
+        console.error(chalk.red(`\n  Error: model not found. Check ANTHROPIC_MODEL (${process.env["ANTHROPIC_MODEL"] ?? "default"}).\n`));
+      } else if (err instanceof Anthropic.RateLimitError) {
+        console.error(chalk.red("\n  Error: rate limited by the Anthropic API. Wait a moment and retry.\n"));
+      } else if (err instanceof Anthropic.APIConnectionError) {
+        console.error(chalk.red("\n  Error: could not reach the Anthropic API. Check your network connection.\n"));
+      } else if (err instanceof Anthropic.APIError) {
+        console.error(chalk.red(`\n  API error ${err.status ?? ""}: ${message}\n`));
       } else {
         console.error(chalk.red(`\n  Agent error: ${message}\n`));
       }

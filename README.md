@@ -49,7 +49,7 @@ Paste in a broken SSO artifact — SAML assertion, JWT, metadata XML, or an erro
 │                                                             │
 │   ┌──────────────┐   tool calls    ┌──────────────────┐    │
 │   │  Claude API  │ ◄─────────────► │  Tool Registry   │    │
-│   │  (Sonnet)    │   tool results  │  (10 tools)      │    │
+│   │  (Opus 5.5)  │   tool results  │  (10 tools)      │    │
 │   └──────────────┘                 └────────┬─────────┘    │
 │         │                                   │               │
 │    stop_reason=                             │               │
@@ -257,7 +257,7 @@ sso-auditor-agent/
 
 | | Library | Why |
 |---|---|---|
-| **LLM** | `@anthropic-ai/sdk` | Best tool-use support, claude-sonnet-4-6 |
+| **LLM** | `@anthropic-ai/sdk` | Best tool-use support, claude-opus-5-5 |
 | **XML parsing** | `fast-xml-parser` | Namespace-aware, handles SAML XML structure |
 | **JWT** | `jsonwebtoken` | Standard decode without signature verification |
 | **CLI** | `commander` + `chalk` | Standard Node.js CLI tools |
@@ -272,7 +272,8 @@ sso-auditor-agent/
 ```env
 # .env
 ANTHROPIC_API_KEY=sk-ant-...          # Required
-ANTHROPIC_MODEL=claude-sonnet-4-6     # Optional, default: claude-sonnet-4-6
+ANTHROPIC_MODEL=claude-opus-5-5       # Optional, default: claude-opus-5-5
+ANTHROPIC_EFFORT=medium               # Optional: low | medium | high | xhigh | max
 AGENT_MAX_ITERATIONS=10               # Optional, default: 10
 ```
 

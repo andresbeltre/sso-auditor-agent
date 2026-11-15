@@ -26,7 +26,7 @@ const HANDLERS: Record<string, ToolHandler> = {
 
 // ── Tool definitions (Claude tool-use schema) ─────────────────────────────────
 
-export const TOOL_DEFINITIONS: Anthropic.Tool[] = [
+const BASE_TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = [
   {
     name: "decode_saml_assertion",
     description:
@@ -216,6 +216,55 @@ export const TOOL_DEFINITIONS: Anthropic.Tool[] = [
   },
 ];
 
+// Inputs carry whole XML documents and tokens, so they stream as they are
+// generated (eager_input_streaming). The API then skips validating them, so
+// validateToolInput() below checks every input before a handler runs.
+export const TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = BASE_TOOL_DEFINITIONS.map((tool) => ({
+  ...tool,
+  eager_input_streaming: true,
+}));
+
+// ── Input validation ──────────────────────────────────────────────────────────
+
+type JsonSchemaProp = { type?: string; enum?: unknown[] };
+
+function jsonType(value: unknown): string {
+  if (Array.isArray(value)) return "array";
+  if (value === null) return "null";
+  return typeof value === "number" && Number.isInteger(value) ? "integer" : typeof value;
+}
+
+/**
+ * Check a tool input against the top level of the tool's input_schema:
+ * required keys present, declared types and enums respected.
+ * Returns an error message, or null when the input is valid.
+ */
+export function validateToolInput(name: string, input: unknown): string | null {
+  const tool = TOOL_DEFINITIONS.find((t) => t.name === name);
+  if (!tool) return null; // executeTool reports unknown tools
+  if (jsonType(input) !== "object") {
+    return `Input for "${name}" must be a JSON object.`;
+  }
+  const obj = input as Record<string, unknown>;
+  const schema = tool.input_schema;
+  for (const key of schema.required ?? []) {
+    if (obj[key] === undefined) return `Missing required field "${key}" for "${name}".`;
+  }
+  const props = (schema.properties ?? {}) as Record<string, JsonSchemaProp>;
+  for (const [key, value] of Object.entries(obj)) {
+    const prop = props[key];
+    if (!prop || value === undefined) continue;
+    const actual = jsonType(value);
+    if (prop.type && actual !== prop.type && !(prop.type === "number" && actual === "integer")) {
+      return `Field "${key}" for "${name}" must be ${prop.type}, got ${actual}.`;
+    }
+    if (prop.enum && !prop.enum.includes(value)) {
+      return `Field "${key}" for "${name}" must be one of ${prop.enum.join(", ")}.`;
+    }
+  }
+  return null;
+}
+
 // ── Executor ──────────────────────────────────────────────────────────────────
 
 /**
@@ -224,14 +273,18 @@ export const TOOL_DEFINITIONS: Anthropic.Tool[] = [
  */
 export async function executeTool(
   name: string,
-  input: Record<string, unknown>
+  input: unknown
 ): Promise<ToolResult> {
   const handler = HANDLERS[name];
   if (!handler) {
     return { success: false, error: `Unknown tool: "${name}". Available: ${Object.keys(HANDLERS).join(", ")}` };
   }
+  const invalid = validateToolInput(name, input);
+  if (invalid) {
+    return { success: false, error: `INVALID_INPUT: ${invalid}` };
+  }
   try {
-    return await handler(input);
+    return await handler(input as Record<string, unknown>);
   } catch (err) {
     return { success: false, error: `Tool "${name}" threw: ${String(err)}` };
   }
