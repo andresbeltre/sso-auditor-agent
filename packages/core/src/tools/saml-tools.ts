@@ -1,33 +1,44 @@
 import { decodeBase64Saml, parseSamlXml } from "../parsers/saml.js";
 import { validateTimeConditions } from "../validators/time.js";
+import { maskSamlParsed, maskSamlXmlText, removeSignatureValues } from "../masking/shapes.js";
+import { resolveArtifactInput, withArtifact, type ToolContext } from "./context.js";
 import type { ToolResult } from "./types.js";
 
-export function handleDecodeSamlAssertion(input: Record<string, unknown>): ToolResult {
-  const base64 = input["base64"];
-  if (typeof base64 !== "string" || !base64.trim()) {
-    return { success: false, error: "'base64' must be a non-empty string" };
-  }
+export async function handleDecodeSamlAssertion(
+  input: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const r = await resolveArtifactInput(input, ctx, "base64");
+  if ("error" in r) return { success: false, error: r.error };
   try {
-    const xml = decodeBase64Saml(base64);
+    const xml = decodeBase64Saml(r.content);
+    const derived = ctx.session.addArtifact(xml, { origin: "derived", derivedFrom: r.artifact.id });
     return {
       success: true,
-      data: {
-        xml,
-        hint: "Pass the xml field to parse_saml_response to extract structured data",
-      },
+      data: withArtifact(
+        {
+          source_artifact_id: r.artifact.id,
+          xml: ctx.session.maskingEnabled ? maskSamlXmlText(xml, ctx.session.masker) : removeSignatureValues(xml),
+          hint: "Pass artifact_id to parse_saml_response to extract structured data",
+        },
+        { ...r, artifact: derived },
+      ),
     };
   } catch (err) {
     return { success: false, error: `Base64 decode failed: ${String(err)}` };
   }
 }
 
-export function handleParseSamlResponse(input: Record<string, unknown>): ToolResult {
-  const xml = input["xml"];
-  if (typeof xml !== "string" || !xml.trim()) {
-    return { success: false, error: "'xml' must be a non-empty string" };
-  }
+export async function handleParseSamlResponse(
+  input: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const r = await resolveArtifactInput(input, ctx, "xml");
+  if ("error" in r) return { success: false, error: r.error };
   try {
-    return { success: true, data: parseSamlXml(xml) };
+    const xml = r.artifact.type === "saml_assertion_b64" ? decodeBase64Saml(r.content) : r.content;
+    const parsed = maskSamlParsed(parseSamlXml(xml), ctx.session.masker);
+    return { success: true, data: withArtifact(parsed, r) };
   } catch (err) {
     return { success: false, error: `Parse failed: ${String(err)}` };
   }

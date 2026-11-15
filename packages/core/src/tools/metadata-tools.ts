@@ -1,21 +1,24 @@
 import { parseIdpMetadata, parseSpMetadata } from "../parsers/metadata.js";
 import type { Severity } from "../types.js";
+import { resolveArtifactInput, withArtifact, type ToolContext } from "./context.js";
 import type { ToolResult } from "./types.js";
 
-export function handleParseIdpMetadata(input: Record<string, unknown>): ToolResult {
-  const xml = input["xml"];
-  if (typeof xml !== "string" || !xml.trim()) {
-    return { success: false, error: "'xml' must be a non-empty string" };
-  }
-  return { success: true, data: parseIdpMetadata(xml) };
+export async function handleParseIdpMetadata(
+  input: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const r = await resolveArtifactInput(input, ctx, "xml");
+  if ("error" in r) return { success: false, error: r.error };
+  return { success: true, data: withArtifact(parseIdpMetadata(r.content), r) };
 }
 
-export function handleParseSpMetadata(input: Record<string, unknown>): ToolResult {
-  const xml = input["xml"];
-  if (typeof xml !== "string" || !xml.trim()) {
-    return { success: false, error: "'xml' must be a non-empty string" };
-  }
-  return { success: true, data: parseSpMetadata(xml) };
+export async function handleParseSpMetadata(
+  input: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const r = await resolveArtifactInput(input, ctx, "xml");
+  if ("error" in r) return { success: false, error: r.error };
+  return { success: true, data: withArtifact(parseSpMetadata(r.content), r) };
 }
 
 // ── compare_metadata ──────────────────────────────────────────────────────────

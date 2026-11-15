@@ -2,13 +2,21 @@ import { handleDecodeSamlAssertion, handleParseSamlResponse, handleValidateSamlC
 import { handleParseIdpMetadata, handleParseSpMetadata, handleCompareMetadata } from "./metadata-tools.js";
 import { handleDecodeJwt, handleValidateOidcClaims } from "./oidc-tools.js";
 import { handleLookupErrorCode, handleGenerateDiagnosisReport } from "./report-tool.js";
+import { loadArtifactTool } from "./load-artifact.js";
+import { checkIdentityValuesTool } from "./check-identity-values.js";
+import { ARTIFACT_INPUT_PROPERTIES, type ToolHandler, type ToolModule } from "./context.js";
+import { getDefaultSession, type AuditSession } from "../session.js";
 import type { ToolResult, ToolDefinition } from "./types.js";
 
 export type { ToolResult, ToolDefinition };
 
 // ── Handler dispatch map ──────────────────────────────────────────────────────
 
-type ToolHandler = (input: Record<string, unknown>) => ToolResult | Promise<ToolResult>;
+// One line per new tool module (each lives in its own file).
+const TOOL_MODULES: ToolModule[] = [
+  loadArtifactTool,
+  checkIdentityValuesTool,
+];
 
 const HANDLERS: Record<string, ToolHandler> = {
   decode_saml_assertion:     handleDecodeSamlAssertion,
@@ -21,11 +29,12 @@ const HANDLERS: Record<string, ToolHandler> = {
   validate_oidc_claims:      handleValidateOidcClaims,
   lookup_error_code:         handleLookupErrorCode,
   generate_diagnosis_report: handleGenerateDiagnosisReport,
+  ...Object.fromEntries(TOOL_MODULES.map((t) => [t.definition.name, t.handler])),
 };
 
 // ── Tool definitions (provider-neutral tool-use schema) ─────────────────────────────────
 
-export const TOOL_DEFINITIONS: ToolDefinition[] = [
+const BASE_DEFINITIONS: ToolDefinition[] = [
   {
     name: "decode_saml_assertion",
     description:
@@ -35,10 +44,10 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       properties: {
         base64: {
           type: "string",
-          description: "The base64-encoded SAML data string",
+          description: "The base64-encoded SAML data string (pasted). Prefer artifact_id or path so raw data stays local.",
         },
+        ...ARTIFACT_INPUT_PROPERTIES,
       },
-      required: ["base64"],
     },
   },
   {
@@ -50,10 +59,10 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       properties: {
         xml: {
           type: "string",
-          description: "Raw SAML Response or Assertion XML string",
+          description: "Raw SAML Response or Assertion XML string (pasted). Prefer artifact_id or path so raw data stays local.",
         },
+        ...ARTIFACT_INPUT_PROPERTIES,
       },
-      required: ["xml"],
     },
   },
   {
@@ -83,10 +92,10 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       properties: {
         xml: {
           type: "string",
-          description: "IdP metadata XML string",
+          description: "IdP metadata XML string (pasted). Prefer artifact_id or path.",
         },
+        ...ARTIFACT_INPUT_PROPERTIES,
       },
-      required: ["xml"],
     },
   },
   {
@@ -98,10 +107,10 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       properties: {
         xml: {
           type: "string",
-          description: "SP metadata XML string",
+          description: "SP metadata XML string (pasted). Prefer artifact_id or path.",
         },
+        ...ARTIFACT_INPUT_PROPERTIES,
       },
-      required: ["xml"],
     },
   },
   {
@@ -134,10 +143,10 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       properties: {
         token: {
           type: "string",
-          description: "The JWT string (header.payload.signature)",
+          description: "The JWT string (header.payload.signature) (pasted). Prefer artifact_id or path.",
         },
+        ...ARTIFACT_INPUT_PROPERTIES,
       },
-      required: ["token"],
     },
   },
   {
@@ -149,8 +158,9 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       properties: {
         payload: {
           type: "object",
-          description: "The decoded JWT payload object (from decode_jwt)",
+          description: "The decoded JWT payload object (pasted). Alternatively pass artifact_id or path of a JWT.",
         },
+        ...ARTIFACT_INPUT_PROPERTIES,
         expectedIssuer: {
           type: "string",
           description: "Expected issuer URL (e.g. https://login.microsoftonline.com/tenant/v2.0)",
@@ -160,7 +170,6 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
           description: "Expected audience value (e.g. api://my-app or client_id)",
         },
       },
-      required: ["payload"],
     },
   },
   {
@@ -215,6 +224,11 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   },
 ];
 
+export const TOOL_DEFINITIONS: ToolDefinition[] = [
+  ...BASE_DEFINITIONS,
+  ...TOOL_MODULES.map((t) => t.definition),
+];
+
 // ── Input validation ──────────────────────────────────────────────────────────
 
 type JsonSchemaProp = { type?: string; enum?: unknown[] };
@@ -262,9 +276,14 @@ export function validateToolInput(name: string, input: unknown): string | null {
  * Execute a tool by name with the input from Claude's tool_use block.
  * Never throws — errors are returned as { success: false, error }.
  */
+export interface ExecuteToolOptions {
+  session?: AuditSession;
+}
+
 export async function executeTool(
   name: string,
-  input: unknown
+  input: unknown,
+  options: ExecuteToolOptions = {},
 ): Promise<ToolResult> {
   const handler = HANDLERS[name];
   if (!handler) {
@@ -274,10 +293,13 @@ export async function executeTool(
   if (invalid) {
     return { success: false, error: `INVALID_INPUT: ${invalid}` };
   }
+  const session = options.session ?? getDefaultSession();
   try {
-    return await handler(input as Record<string, unknown>);
+    const result = await handler(input as Record<string, unknown>, { session });
+    if (result.success) return { success: true, data: session.masker.deep(result.data) };
+    return { success: false, error: session.masker.text(result.error) };
   } catch (err) {
-    return { success: false, error: `Tool "${name}" threw: ${String(err)}` };
+    return { success: false, error: session.masker.text(`Tool "${name}" threw: ${String(err)}`) };
   }
 }
 
