@@ -3,11 +3,10 @@ import { ArtifactLoadError } from "../artifacts/files.js";
 import type { AuditSession } from "../session.js";
 import type { StoredArtifact } from "../artifacts/store.js";
 import { extractFromHarText, maskHarUrl, HarParseError, type HarItem } from "../har/extract.js";
+import { looksLikeHar } from "../har/detect.js";
 import { summarizeArtifact } from "./summaries.js";
 import type { ToolModule } from "./context.js";
 import type { ToolResult } from "./types.js";
-
-const MAX_DESCRIPTION_CHARS = 300;
 
 export const HAR_DROPPED_NOTE =
   "Cookies, Authorization and all other headers, requests unrelated to sign-in, and response bodies were dropped on this machine. Authorization codes, opaque and refresh tokens, code verifiers and client secrets are never stored or shown.";
@@ -26,9 +25,17 @@ const HINTS: Record<HarItem["kind"], string> = {
   oidc_id_token: "Pass artifact_id to decode_jwt and validate_oidc_claims.",
   oauth_access_token: "Pass artifact_id to decode_jwt.",
   oauth_authorization_code: "An authorization code was issued; the IdP side of the sign-in succeeded up to this point.",
-  oauth_error: "Pass the codes (or the error) to triage_error or lookup_error_code.",
+  oauth_error: "Pass the codes (or the error) to triage_error or lookup_error_code. The free-text description is not shown because it can name the user.",
   idp_error_page: "Pass the codes to triage_error or lookup_error_code; the status code shows where the flow stopped.",
 };
+
+const NEEDS_ARTIFACT: ReadonlySet<HarItem["kind"]> = new Set([
+  "saml_response",
+  "saml_request",
+  "oidc_id_token",
+  "oauth_access_token",
+]);
+const NOT_STORED_HINT = "Present in the HAR but not stored (opaque or undecodable value); no other tool can read it.";
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -59,14 +66,18 @@ export function summarizeAuthnRequest(xml: string): Record<string, unknown> {
   const req = asObj(doc?.["AuthnRequest"]) ?? asObj(doc?.["LogoutRequest"]);
   if (!req) return { note: "Decoded SAML message is not an AuthnRequest; content not shown." };
   const attr = (k: string) => (typeof req[`@_${k}`] === "string" ? (req[`@_${k}`] as string) : undefined);
+  const urlAttr = (k: string) => {
+    const v = attr(k);
+    return v === undefined ? undefined : maskHarUrl(v);
+  };
   const policy = asObj(req["NameIDPolicy"]);
   const rac = asObj(req["RequestedAuthnContext"]);
   const refs = rac?.["AuthnContextClassRef"];
   return {
     kind: doc?.["AuthnRequest"] ? "AuthnRequest" : "LogoutRequest",
     issuer: textOf(req["Issuer"]),
-    destination: attr("Destination"),
-    assertionConsumerServiceURL: attr("AssertionConsumerServiceURL"),
+    destination: urlAttr("Destination"),
+    assertionConsumerServiceURL: urlAttr("AssertionConsumerServiceURL"),
     protocolBinding: attr("ProtocolBinding"),
     issueInstant: attr("IssueInstant"),
     forceAuthn: attr("ForceAuthn"),
@@ -91,16 +102,15 @@ function itemSummary(item: HarItem, stored: StoredArtifact | undefined, session:
       return summarizeArtifact(stored, m);
     case "oauth_authorization_code":
       return { note: "Authorization code present (a one-time credential): not stored and not shown." };
-    case "oauth_error": {
-      const desc = item.errorDescription;
+    case "oauth_error":
       return {
         ...(stored ? summarizeArtifact(stored, m) : {}),
-        ...(desc !== undefined
-          ? { description: m.text(desc.length > MAX_DESCRIPTION_CHARS ? `${desc.slice(0, MAX_DESCRIPTION_CHARS)}…` : desc) }
-          : {}),
         codes: item.codes ?? [],
+        hasDescription: item.errorDescription !== undefined,
+        ...(item.silent
+          ? { silent: true, note: "The authorize request used prompt=none (silent sign-in); this error is often expected and followed by an interactive sign-in." }
+          : {}),
       };
-    }
     case "idp_error_page":
       return { codes: item.codes ?? [], note: "Response body not shown; only catalog error codes found in it." };
   }
@@ -125,6 +135,9 @@ export async function extractFromHar(
         error: `Unknown artifact_id "${String(input.artifact_id)}". Artifact ids only last while this server or CLI run is alive; pass the HAR file's absolute path instead.`,
       };
     }
+    if (!looksLikeHar(a.content)) {
+      return { success: false, error: `Artifact "${a.id}" is not a HAR capture (no log.entries).` };
+    }
     text = a.content;
     sourceId = a.id;
   } else {
@@ -144,7 +157,7 @@ export async function extractFromHar(
     throw err;
   }
 
-  const source = hasId ? { har_artifact_id: sourceId } : { harPath: input.path as string };
+  const source = hasId ? { source_artifact_id: sourceId } : { path: input.path as string };
   if (extraction.items.length === 0) {
     return {
       success: true,
@@ -188,7 +201,7 @@ export async function extractFromHar(
       ...(item.status !== undefined ? { status: item.status } : {}),
       ...(item.idp ? { idp: item.idp } : {}),
       summary,
-      hint: HINTS[item.kind],
+      hint: stored || !NEEDS_ARTIFACT.has(item.kind) ? HINTS[item.kind] : NOT_STORED_HINT,
     };
   });
 
@@ -198,6 +211,12 @@ export async function extractFromHar(
       ...source,
       entriesScanned: extraction.entriesScanned,
       found: extracted.length,
+      ...(extraction.truncated
+        ? {
+            truncated: true,
+            truncatedNote: "The item or size limit was reached; later sign-in items in this HAR were skipped. Capture a shorter session.",
+          }
+        : {}),
       extracted,
       dropped: HAR_DROPPED_NOTE,
     },

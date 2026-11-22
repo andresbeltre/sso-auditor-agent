@@ -2,6 +2,10 @@ import type { AuditSession } from "../session.js";
 import type { StoredArtifact } from "../artifacts/store.js";
 import { ArtifactLoadError, MAX_ARTIFACT_BYTES } from "../artifacts/files.js";
 import type { ToolDefinition, ToolResult } from "./types.js";
+import { looksLikeHar } from "../har/detect.js";
+
+export const HAR_REFUSAL =
+  "This is a HAR capture (browser network log). Call extract_from_har with its artifact_id or absolute path; it returns only the sign-in parts.";
 
 export interface ToolContext {
   session: AuditSession;
@@ -38,6 +42,16 @@ function nonEmpty(v: unknown): v is string {
 }
 
 export async function resolveArtifactInput(
+  input: Record<string, unknown>,
+  ctx: ToolContext,
+  pastedField: string,
+): Promise<ResolvedInput | { error: string }> {
+  const r = await resolveAny(input, ctx, pastedField);
+  if (!("error" in r) && looksLikeHar(r.content)) return { error: HAR_REFUSAL };
+  return r;
+}
+
+async function resolveAny(
   input: Record<string, unknown>,
   ctx: ToolContext,
   pastedField: string,

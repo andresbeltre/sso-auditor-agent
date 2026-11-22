@@ -12,6 +12,9 @@ export async function handleDecodeSamlAssertion(
   if ("error" in r) return { success: false, error: r.error };
   try {
     const xml = decodeBase64Saml(r.content);
+    if (!xml.trimStart().startsWith("<")) {
+      return { success: false, error: "The input is not base64-encoded SAML XML (the decoded text is not XML)." };
+    }
     const derived = ctx.session.addArtifact(xml, { origin: "derived", derivedFrom: r.artifact.id });
     return {
       success: true,

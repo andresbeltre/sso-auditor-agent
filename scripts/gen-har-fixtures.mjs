@@ -177,9 +177,9 @@ writeFileSync(OUT + "oidc-code-id-token.har", har([
 clock = Date.parse("2026-11-15T09:59:50Z");
 writeFileSync(OUT + "error-redirect.har", har([
   entry("GET", `https://login.microsoftonline.com/${TENANT}/oauth2/v2.0/authorize?${form({ client_id: "11111111-aaaa-4bbb-8ccc-222222222222", response_type: "code", redirect_uri: "https://app.example.com/callback", state: S.state })}`, 302, {
-    location: `https://app.example.com/callback?${form({ error: "access_denied", error_description: `AADSTS50105: The signed in user '${EMAIL}' is not assigned to a role for the application. Trace ID: 0000aaaa-11bb-22cc-33dd-444444eeeeee`, state: S.state })}`,
+    location: `https://app.example.com/callback?${form({ error: "access_denied", error_description: `AADSTS50105: The signed in user Patrizia Exampleton ('${EMAIL}') is not assigned to a role for the application. Trace ID: 0000aaaa-11bb-22cc-33dd-444444eeeeee`, state: S.state })}`,
   }),
-  entry("GET", `https://app.example.com/callback?${form({ error: "access_denied", error_description: `AADSTS50105: The signed in user '${EMAIL}' is not assigned to a role for the application. Trace ID: 0000aaaa-11bb-22cc-33dd-444444eeeeee`, state: S.state })}`, 200, { body: "<html>Sign-in failed for Patrizia Exampleton</html>" }),
+  entry("GET", `https://app.example.com/callback?${form({ error: "access_denied", error_description: `AADSTS50105: The signed in user Patrizia Exampleton ('${EMAIL}') is not assigned to a role for the application. Trace ID: 0000aaaa-11bb-22cc-33dd-444444eeeeee`, state: S.state })}`, 200, { body: "<html>Sign-in failed for Patrizia Exampleton</html>" }),
   entry("GET", `${OKTA}/app/example_app/exkHARFAKE0000000/sso/saml`, 403, { body: "<html>Patrizia Exampleton is not assigned. E0000006</html>" }),
   entry("GET", `https://login.microsoftonline.com/${TENANT}/oauth2/authorize?${form({ client_id: "55555555-aaaa-4bbb-8ccc-666666666666", redirect_uri: "https://wrong.example.com/cb", response_type: "code" })}`, 200, { body: "<html><div>AADSTS50011: The redirect URI 'https://wrong.example.com/cb' specified in the request does not match. Hello Patrizia Exampleton</div></html>" }),
   entry("GET", "https://adfs.example.com/adfs/ls/?wa=wsignin1.0&wtrealm=urn%3Aexample%3Asp", 500, { body: "<html>An error occurred. MSIS7012 for Patrizia Exampleton</html>" }),

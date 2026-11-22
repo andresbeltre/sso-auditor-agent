@@ -89,7 +89,7 @@ describe("extractFromHarText", () => {
 
   it("tolerates junk entries and missing fields", () => {
     const har = JSON.stringify({ log: { entries: [null, 1, {}, { request: {} }, { request: { url: "not a url" } }] } });
-    expect(extractFromHarText(har)).toEqual({ entriesScanned: 5, items: [] });
+    expect(extractFromHarText(har)).toEqual({ entriesScanned: 5, items: [], truncated: false });
   });
 });
 
@@ -108,6 +108,101 @@ describe("decodeSamlParam", () => {
   });
 });
 
+const harOf = (entries: unknown[]) => JSON.stringify({ log: { entries } });
+const get = (url: string, status = 200, response: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({
+  startedDateTime: "2026-11-15T10:00:00.000Z",
+  request: { method: "GET", url, headers: [] },
+  response: { status, headers: [], content: { mimeType: "text/html" }, ...response },
+  ...extra,
+});
+
+describe("extractFromHarText false positives and edge cases", () => {
+  it("ignores code/error/state and API tokens on unrelated sites", () => {
+    const fakeJwt = "eyJhbGciOiJub25lIn0.eyJ4IjoxfQ.sig";
+    const { items } = extractFromHarText(
+      harOf([
+        get("https://maps.example.net/geo?code=94107&state=CA"),
+        get("https://maps.example.net/geo?error=none&state=CA"),
+        get(`https://tiles.example.net/v4/a.json?access_token=${fakeJwt}`),
+        get(`wss://hub.example.net/signalr?access_token=${fakeJwt}`),
+      ]),
+    );
+    expect(items).toEqual([]);
+  });
+
+  it("accepts code and error on a callback named by an authorize request, and flags prompt=none", () => {
+    const authorize =
+      "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=c&prompt=none&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb";
+    const { items } = extractFromHarText(
+      harOf([
+        get(authorize, 302),
+        get("https://app.example.com/cb?error=login_required&error_description=AADSTS50058%3A+silent&state=s"),
+        get("https://app.example.com/cb?code=abc&state=s"),
+      ]),
+    );
+    expect(items.map((i) => [i.kind, i.silent])).toEqual([
+      ["oauth_error", true],
+      ["oauth_authorization_code", undefined],
+    ]);
+    expect(items[0]!.codes).toEqual(["AADSTS50058"]);
+  });
+
+  it("IdP API 4xx noise is not a page; JSON bodies with catalog codes are", () => {
+    const { items } = extractFromHarText(
+      harOf([
+        get("https://dev-1.okta.com/api/v1/sessions/me", 404, { content: { mimeType: "application/json", text: "{}" } }, { _resourceType: "xhr" }),
+        get(
+          "https://dev-1.okta.com/api/v1/authn",
+          401,
+          { content: { mimeType: "application/json", text: '{"errorCode":"E0000004"}' } },
+          { _resourceType: "xhr" },
+        ),
+      ]),
+    );
+    expect(items.map((i) => [i.kind, i.entryIndex, i.codes])).toEqual([["idp_error_page", 1, ["E0000004"]]]);
+  });
+
+  it("prefers the decodable exact-case SAMLResponse over an odd-case duplicate", () => {
+    const xml = "<samlp:Response/>";
+    const body = `samlresponse=junk&SAMLResponse=${encodeURIComponent(Buffer.from(xml).toString("base64"))}`;
+    const { items } = extractFromHarText(
+      harOf([
+        {
+          request: { method: "POST", url: "https://sp.example.com/acs", postData: { mimeType: "application/x-www-form-urlencoded", text: body } },
+          response: { status: 302 },
+        },
+      ]),
+    );
+    expect(items[0]!.raw).toBe(xml);
+  });
+
+  it("reads an IdP auto-post form when the ACS POST body is missing", () => {
+    const b64 = Buffer.from("<samlp:Response/>").toString("base64");
+    const { items } = extractFromHarText(
+      harOf([
+        get("https://dev-1.okta.com/app/x/sso/saml", 200, {
+          content: { mimeType: "text/html", text: `<form><input type="hidden" name="SAMLResponse" value="${b64}"/></form>` },
+        }),
+      ]),
+    );
+    expect(items.map((i) => [i.kind, i.source, i.binding, i.raw])).toEqual([["saml_response", "response", "post", "<samlp:Response/>"]]);
+  });
+
+  it("caps items and flags truncation", () => {
+    const entries = Array.from({ length: 250 }, (_, i) =>
+      get(`https://dev-1.okta.com/app/x/sso/saml?SAMLRequest=${encodeURIComponent(Buffer.from(`<r n="${i}"/>`).toString("base64"))}`),
+    );
+    const r = extractFromHarText(harOf(entries));
+    expect(r.items).toHaveLength(200);
+    expect(r.truncated).toBe(true);
+  });
+
+  it("refuses SAML values that inflate past 1 MB", () => {
+    const big = deflateRawSync(Buffer.from(`<a>${"x".repeat(2 * 1024 * 1024)}</a>`)).toString("base64");
+    expect(decodeSamlParam(big)).toBeNull();
+  });
+});
+
 describe("maskHarUrl", () => {
   it("masks query and fragment values except structural parameters, and drops URL credentials", () => {
     const out = maskHarUrl(
@@ -117,5 +212,25 @@ describe("maskHarUrl", () => {
       "https://login.example.com/t/authorize?client_id=abc&state=***&login_hint=***&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb#code=***&error=access_denied",
     );
     expect(maskHarUrl("nope")).toBe("[unparseable URL]");
+  });
+  it("masks personal or secret path segments and redirect_uri recursively; keeps tenant GUIDs", () => {
+    expect(maskHarUrl("https://app.example.com/users/pat.example%40example.com/cb")).toBe("https://app.example.com/users/***/cb");
+    expect(maskHarUrl("https://dev-1.okta.com/api/v1/users/00u1abcdEFGH2345ijkl/factors")).toBe(
+      "https://dev-1.okta.com/api/v1/users/***/factors",
+    );
+    expect(maskHarUrl("https://x.example.com/t/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl/x")).toBe(
+      "https://x.example.com/t/***/x",
+    );
+    expect(maskHarUrl("https://login.microsoftonline.com/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/saml2")).toBe(
+      "https://login.microsoftonline.com/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/saml2",
+    );
+    const masked = maskHarUrl(
+      "https://login.example.com/authorize?redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb%3Fu%3Dpat.example%40example.com",
+    );
+    expect(decodeURIComponent(masked)).toBe("https://login.example.com/authorize?redirect_uri=https://app.example.com/cb?u=***");
+  });
+  it("hides non-web schemes", () => {
+    expect(maskHarUrl("com.example.app:/cb?code=XYZ")).toBe("com.example.app:***");
+    expect(maskHarUrl("data:text/html,secret")).toBe("data:***");
   });
 });

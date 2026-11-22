@@ -5,6 +5,19 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { executeTool, TOOL_DEFINITIONS } from "../../src/tools/registry.js";
 import { createSession } from "../../src/session.js";
+import { summarizeAuthnRequest } from "../../src/tools/har-tool.js";
+
+describe("summarizeAuthnRequest", () => {
+  it("masks query values in Destination and AssertionConsumerServiceURL", () => {
+    const s = summarizeAuthnRequest(
+      '<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" Destination="https://idp.example.com/sso?u=SECRETTOK123" AssertionConsumerServiceURL="https://sp.example.com/acs?user=pat%40example.com"/>',
+    );
+    expect(s).toMatchObject({
+      destination: "https://idp.example.com/sso?u=***",
+      assertionConsumerServiceURL: "https://sp.example.com/acs?user=***",
+    });
+  });
+});
 
 const HAR_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../fixtures/har");
 const har = (n: string) => path.join(HAR_DIR, `${n}.har`);
@@ -25,7 +38,7 @@ describe("extract_from_har", () => {
     const session = mk();
     const d = ok(await executeTool("extract_from_har", { path: har("saml-post") }, { session }));
     expect(d["found"]).toBe(3);
-    expect(d["harPath"]).toBe(har("saml-post"));
+    expect(d["path"]).toBe(har("saml-post"));
     const [resp, req, resp2] = d["extracted"];
     expect(resp.type).toBe("saml_response");
     expect(resp.url).toBe("https://sp.example.com/saml/acs");
@@ -98,7 +111,8 @@ describe("extract_from_har", () => {
     expect(err.type).toBe("oauth_error");
     expect(err.summary.code).toBe("access_denied");
     expect(err.summary.codes).toEqual(["AADSTS50105"]);
-    expect(err.summary.description).toContain("p***@example.com");
+    expect(err.summary.hasDescription).toBe(true);
+    expect(JSON.stringify(err)).not.toMatch(/Patrizia|Exampleton|p\*\*\*@/);
     expect(session.getArtifact(err.artifact_id)!.type).toBe("error_code");
     expect(okta).toMatchObject({ type: "idp_error_page", status: 403, idp: "okta", summary: { codes: ["E0000006"] } });
     expect(entra.summary.codes).toEqual(["AADSTS50011"]);
@@ -120,7 +134,17 @@ describe("extract_from_har", () => {
     const session = mk();
     const loaded = ok(await executeTool("load_artifact", { path: har("saml-post") }, { session }));
     const d = ok(await executeTool("extract_from_har", { artifact_id: loaded["artifact_id"] }, { session }));
-    expect(d["har_artifact_id"]).toBe(loaded["artifact_id"]);
+    expect(d["source_artifact_id"]).toBe(loaded["artifact_id"]);
+    expect(loaded["summary"]).toMatchObject({ kind: "har" });
+    for (const [tool, extra] of [
+      ["decode_saml_assertion", {}],
+      ["parse_saml_response", {}],
+      ["decode_jwt", {}],
+      ["check_identity_values", { expectedUser: "x@example.com" }],
+    ] as const) {
+      const r = await executeTool(tool, { artifact_id: loaded["artifact_id"], ...extra }, { session });
+      expect(r).toMatchObject({ success: false, error: expect.stringMatching(/extract_from_har/) });
+    }
     expect(session.getArtifact(d["extracted"][0].artifact_id)!.derivedFrom).toBe(loaded["artifact_id"]);
   });
 
@@ -132,6 +156,9 @@ describe("extract_from_har", () => {
     expect(none.success).toBe(false);
     const unknown = await executeTool("extract_from_har", { artifact_id: "art_nope" }, { session });
     expect(unknown).toMatchObject({ success: false, error: expect.stringMatching(/Unknown artifact_id/) });
+    const notHarId = session.addArtifact("AADSTS50105").id;
+    const notHar = await executeTool("extract_from_har", { artifact_id: notHarId }, { session });
+    expect(notHar).toMatchObject({ success: false, error: expect.stringMatching(/not a HAR/) });
     const missing = await executeTool("extract_from_har", { path: "/nonexistent/x.har" }, { session });
     expect(missing).toMatchObject({ success: false, error: expect.stringMatching(/file not found/) });
 
@@ -142,8 +169,8 @@ describe("extract_from_har", () => {
       expect(bad).toMatchObject({ success: false, error: expect.stringMatching(/not valid JSON/) });
       expect(JSON.stringify(bad)).not.toContain("patrizia");
       writeFileSync(path.join(dir, "nothar.har"), '{"hello":"world"}');
-      const notHar = await executeTool("extract_from_har", { path: path.join(dir, "nothar.har") }, { session });
-      expect(notHar).toMatchObject({ success: false, error: expect.stringMatching(/log\.entries/) });
+      const notHarFile = await executeTool("extract_from_har", { path: path.join(dir, "nothar.har") }, { session });
+      expect(notHarFile).toMatchObject({ success: false, error: expect.stringMatching(/log\.entries/) });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

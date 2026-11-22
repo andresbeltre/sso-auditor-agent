@@ -32,6 +32,16 @@
 9. **Dedup:** the same raw value seen twice (e.g. redirect `Location` and the next request) yields one item.
 10. Output keys avoid `ALWAYS_REMOVED_KEYS` names (`id_token`, `access_token`, `sid`, ...), which `masker.deep` replaces with `[removed]`.
 
+### Fix-wave rulings (after the whole-branch review)
+
+11. OAuth `error_description` free text is never returned (it can name the user); only catalog codes found in it (codes, or `matchMessage` hits), `hasDescription`, and `silent: true` when the authorize request used `prompt=none`.
+12. `code`, `error` and query-string tokens count only in an OAuth context: IdP host, token response, a callback named by an authorize request's `redirect_uri` in the same HAR, or OAuth-only params (`session_state`, `iss`, `token_type`, `expires_in`, `grant_type`). `ws:`/`wss:` URLs are ignored.
+13. `idp_error_page`: an IdP-host document (HTML or `_resourceType: "document"`) with status ≥ 400, or any IdP-host HTML/JSON response containing catalog codes (vendor-shaped codes only below 400).
+14. `maskHarUrl` also masks path segments that hold an email, a JWT, an Okta user id or a long opaque value (GUIDs kept), masks `redirect_uri` recursively, and returns `scheme:***` for non-web URLs. AuthnRequest Destination/ACS URLs go through it.
+15. Budgets: 1 MB per decoded SAML message, 200 items and 50 MB of stored values per HAR (`truncated: true` beyond).
+16. HAR artifacts are refused by every artifact-taking tool except `extract_from_har` (shared check in `resolveArtifactInput`); `load_artifact` summarizes them as `kind: "har"`; `decode_saml_assertion` refuses input that does not decode to XML.
+17. Output field names: `path` / `source_artifact_id` (matching `load_artifact` and `decode_saml_assertion`).
+
 ## Review Focus
 
 - HAR > 10 MB but < 100 MB: must load (test with a padded HAR).

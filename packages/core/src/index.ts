@@ -43,3 +43,4 @@ export type { HarItem, HarItemKind, HarSource, HarExtraction } from "./har/extra
 export {
   extractFromHar, summarizeAuthnRequest, EXTRACT_FROM_HAR_TOOL, HAR_CAPTURE_TIPS, HAR_DROPPED_NOTE,
 } from "./tools/har-tool.js";
+export { looksLikeHar } from "./har/detect.js";
