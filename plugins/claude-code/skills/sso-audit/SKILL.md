@@ -12,12 +12,12 @@ Help the user work out why an SSO login fails and who fixes it. Start from the c
 
 1. **Triage from a screenshot or error text.** Read the error code, the message, any correlation or request ID, the timestamp, and which identity provider's page shows the error. Explain the likely causes for that IdP, say which side fixes it (the IdP, the service provider or app, or the user's access), and give the exact fix steps with the admin-console menu path. Many cases end here. For example, AADSTS50105 means the user is not assigned to the app in Entra ID. Never invent a menu path. If you are not sure of the exact path, say so.
 2. **Ask for the next evidence only when needed.** If triage cannot settle it, say exactly what to collect and how: a SAML-tracer capture of the browser flow, a HAR export from the browser dev tools, or the IdP's sign-in logs. Ask for one thing at a time.
-3. **Deep analysis.** For SAML responses, JWTs and IdP or SP metadata (HAR support is planned), use the sso-auditor MCP tools. If the server offers a tool for a step, such as masking or error triage, use it. Do not assume tools the server does not list. The server also provides MCP prompts (triage_screenshot, audit_files, next_evidence) that follow this same workflow.
+3. **Deep analysis.** For SAML responses, JWTs, IdP or SP metadata and browser HAR captures, use the sso-auditor MCP tools: `load_artifact` with the file's absolute path (or `extract_from_har` for a HAR), then pass the returned `artifact_id` to the other tools. Use `triage_error` for error codes and screenshots, and `collect_evidence_instructions` for capture steps. Do not assume tools the server does not list. The server also provides MCP prompts (triage_screenshot, audit_files, next_evidence) that follow this same workflow.
 
 ## Privacy
 
 - Screenshots are not masked. Suggest cropping to the error box before sharing.
-- Prefer giving files to the tools by absolute path once the server supports path loading, rather than pasting their contents.
+- Prefer giving files to the tools by absolute path rather than pasting their contents: files read by path stay on the user's machine, and tool results are masked.
 - Anything pasted into the conversation reaches the AI provider. Tell the user before they paste assertions, tokens or logs that contain real user data.
 
 ## Audit method

@@ -1,306 +1,219 @@
-# SSO Auditor Agent
+# SSO Auditor
 
-An AI agent that diagnoses SSO authentication failures by analyzing SAML assertions, JWTs, IdP/SP metadata, and error codes. Built with the **Anthropic Claude API** using multi-step tool-use — not a chatbot, but a reasoning agent that decides what to inspect next based on what it finds.
+SSO Auditor diagnoses broken single sign-on logins (SAML, OIDC, IdP error codes). It tells the person fixing the login what is wrong, which side has to fix it (the identity provider, the application, or the user's access), and which setting to change in which admin console.
 
-**Built as a portfolio piece demonstrating:**
-- Agentic LLM architecture with parallel tool-use
-- Domain-specific tooling (SAML 2.0, OIDC, SCIM)
-- Production-quality TypeScript with strict typing
-- Real-world enterprise identity management workflows
+It runs locally in two ways: as an **MCP server** inside the AI app you already use (Claude Code, Claude Desktop, OpenAI Codex, Gemini/Antigravity CLI, Cursor, VS Code + GitHub Copilot), or as a **CLI** that calls Claude with your Anthropic API key. The local process reads your files, and masking hides people's names, emails, user IDs and groups before anything reaches a model.
 
----
+> **Status: pre-release. The packages are not published to npm yet.** Until they are, `npx -y @sso-auditor/mcp`, `npm install -g @sso-auditor/cli` and the Claude Code plugin will not work. Run from source instead:
+>
+> ```bash
+> git clone https://github.com/andresbeltre/sso-auditor-agent.git
+> cd sso-auditor-agent
+> npm install
+> npm run build
+> npm run check:mcp   # starts the server over stdio; prints MCP ROUNDTRIP OK (<n> tools)
+> ```
+>
+> Then point your AI app at `node /absolute/path/to/sso-auditor-agent/packages/mcp/dist/stdio.js` (each [install page](#install-the-mcp-server) has the exact config), or run the CLI with `node packages/cli/dist/index.js audit ...`.
 
 ## What it does
 
-Paste in a broken SSO artifact — SAML assertion, JWT, metadata XML, or an error code — and the agent:
+**From a screenshot.** A user sends a screenshot of an Entra ID error page showing `AADSTS50105`. You give it to your AI app. The app reads the code from the image and calls `triage_error`, which returns, from the error catalog (trimmed):
 
-1. **Detects** the input type automatically
-2. **Calls tools** to parse, decode, and validate the artifact
-3. **Reasons** about what it finds, deciding what to investigate next
-4. **Cross-references** IdP and SP metadata when provided
-5. **Outputs** a structured report with severity-ranked issues and specific fix steps
-
-### Issues it detects
-
-| Category | Examples |
-|---|---|
-| **Audience mismatch** | SP entity ID ≠ assertion `<Audience>` (trailing slash, wrong env URL) |
-| **Clock skew / expiry** | Expired `NotOnOrAfter`, NTP drift between IdP and SP |
-| **NameID format** | IdP sends `transient`, SP requires `emailAddress` or `persistent` |
-| **Missing attributes** | Required `firstName`, `lastName`, `groups` absent from assertion |
-| **Signature issues** | Unsigned assertion when SP requires signing, wrong cert on SP |
-| **Metadata mismatches** | ACS URL mismatch, unsupported binding, no cert configured |
-| **OIDC claim errors** | Expired JWT, wrong `iss`/`aud`, missing required claims |
-| **Error codes** | AADSTS50105, AADSTS700016, SAML status URNs, Okta error codes |
-
----
-
-## Architecture
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     CLI (commander)                         │
-│         sso-auditor audit -i assertion.xml                  │
-└─────────────────────┬───────────────────────────────────────┘
-                      │
-                      ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    Agent Loop (agent.ts)                     │
-│                                                             │
-│   ┌──────────────┐   tool calls    ┌──────────────────┐    │
-│   │  Claude API  │ ◄─────────────► │  Tool Registry   │    │
-│   │  (Opus 5.5)  │   tool results  │  (10 tools)      │    │
-│   └──────────────┘                 └────────┬─────────┘    │
-│         │                                   │               │
-│    stop_reason=                             │               │
-│    end_turn OR                    ┌─────────▼─────────┐    │
-│    report generated               │  Parsers /        │    │
-│         │                         │  Validators       │    │
-│         ▼                         └───────────────────┘    │
-│   ┌─────────────┐                                           │
-│   │  Diagnosis  │                                           │
-│   │  Report     │                                           │
-│   └─────────────┘                                           │
-└─────────────────────┬───────────────────────────────────────┘
-                      │
-                      ▼
-┌─────────────────────────────────────────────────────────────┐
-│              Formatter (chalk terminal output)               │
-│   CRITICAL / HIGH / MEDIUM / LOW  +  remediation steps      │
-└─────────────────────────────────────────────────────────────┘
+```json
+{
+  "match": "exact",
+  "confidence": "high",
+  "idp": "entra",
+  "fixSide": "idp",
+  "causes": [
+    "Assignment required? is Yes on the enterprise application and the user has no app role assignment.",
+    "The user is only a nested member of the assigned group (the article advises not relying on nested group membership)."
+  ],
+  "fixSteps": [
+    {
+      "action": "To keep assignment required, assign the user (or a group they are a direct member of); pick an app role, or Default Access if the app exposes no named role.",
+      "menuPath": "Microsoft Entra ID > Enterprise apps > All applications > (the app) > Users and groups > Add user/group",
+      "pathConfirmed": true
+    }
+  ],
+  "solvableNow": true,
+  "sourceUrl": "https://learn.microsoft.com/en-us/troubleshoot/entra/entra-id/app-integration/error-code-aadsts50105-user-not-assigned-role",
+  "verification": "vendor-docs"
+}
 ```
 
-### The 10 tools Claude can call
+The app turns this into an answer. The user isn't assigned to the application in Entra ID, an Entra admin fixes it, and the fix is under Microsoft Entra ID > Enterprise apps > All applications > (the app) > Users and groups. When a screenshot isn't enough, `triage_error` says which evidence to collect next (a SAML-tracer capture, a HAR file, or the IdP's sign-in log) and `collect_evidence_instructions` gives the capture steps.
 
-| Tool | Purpose |
-|---|---|
-| `decode_saml_assertion` | Base64 → XML (SAML HTTP-POST binding) |
-| `parse_saml_response` | Full SAML parse: status, NameID, conditions, attributes, signature |
-| `validate_saml_conditions` | Clock skew / expiry analysis with recommendations |
-| `parse_idp_metadata` | Extract IdP endpoints, certs, NameID formats |
-| `parse_sp_metadata` | Extract ACS URL, required attributes, signature requirements |
-| `compare_metadata` | Cross-reference assertion data against both metadata docs |
-| `decode_jwt` | Decode JWT header + payload, check expiry |
-| `validate_oidc_claims` | Validate `iss`, `aud`, `exp`, `nbf`, `sub` |
-| `lookup_error_code` | Explain AADSTS/Okta/SAML error codes with remediation |
-| `generate_diagnosis_report` | Produce final structured report (signals agent completion) |
+**From files.** Ask the app to audit a SAML response against the SP's metadata, by absolute path:
 
-The LLM decides which tools to call, in what order, and in parallel — the logic is not hardcoded.
+> Audit /Users/you/cases/saml-response.xml against /Users/you/cases/sp-metadata.xml with sso-auditor.
 
----
+The server loads both files locally (`load_artifact`), parses them, and runs `compare_metadata`. With the repo's [`fixtures/okta/saml-response-audience-mismatch.xml`](fixtures/okta/saml-response-audience-mismatch.xml) it reports:
 
-## Quick start
+```
+MISMATCH: SP entity ID "https://app.example.com" not in assertion audiences: [https://app.example.com/]. Check for trailing slash or case differences.
+```
 
-### Prerequisites
+The model sees the NameID as `s***@example.org` and the name attributes as `person_…` tokens; the raw file stays on your machine. It also handles JWTs (ID and access tokens), IdP and SP metadata, base64 SAML messages and browser HAR captures (only the sign-in parts are extracted).
 
-- Node.js 20+
-- An [Anthropic API key](https://console.anthropic.com) (free tier or pay-as-you-go)
+## Which package do I need?
 
-### Setup
+| You are | Use | What it is |
+|---|---|---|
+| Using an AI app (Claude Code, Claude Desktop, Codex, Gemini/Antigravity CLI, Cursor, VS Code + Copilot) | [`@sso-auditor/mcp`](packages/mcp/README.md) | Local MCP server (`sso-auditor-mcp`). Your app's model does the reasoning on your subscription. No API key. |
+| Scripting, running in CI, or you have an Anthropic API key and no AI app | [`@sso-auditor/cli`](packages/cli/README.md) | `sso-auditor audit` command. Calls Claude (`claude-opus-5-5` by default) with your key. |
+| Building your own tool or agent | [`@sso-auditor/core`](packages/core/README.md) | The library: parsers, checks, error catalog, masking, HAR extraction, tool registry. No network, no AI calls. |
+
+`mcp` and `cli` both depend on `core`; they don't depend on each other.
+
+## Install the MCP server
+
+After publish, every app runs `npx -y @sso-auditor/mcp`. Before publish, use the from-source command above. Each page has the exact config, the from-source variant, and a verification step using a repo fixture.
+
+| App | One line | Page | Status |
+|---|---|---|---|
+| Claude Code | `claude mcp add --transport stdio --scope user sso-auditor -- npx -y @sso-auditor/mcp` | [claude-code.md](docs/install/claude-code.md) | Tested: pending maintainer verification |
+| Claude Desktop | add `"sso-auditor": { "command": "npx", "args": ["-y", "@sso-auditor/mcp"] }` under `mcpServers` in `claude_desktop_config.json` | [claude-desktop.md](docs/install/claude-desktop.md) | Tested: pending maintainer verification |
+| OpenAI Codex (CLI, IDE extension, app) | `codex mcp add sso-auditor -- npx -y @sso-auditor/mcp` | [codex.md](docs/install/codex.md) | Untested, written from the official docs |
+| Gemini CLI / Antigravity CLI | add the same `mcpServers` entry to `~/.gemini/config/mcp_config.json` (Antigravity) or `~/.gemini/settings.json` (Gemini CLI) | [gemini-cli.md](docs/install/gemini-cli.md) | Untested, written from the official docs |
+| Cursor | add `"sso-auditor": { "type": "stdio", "command": "npx", "args": ["-y", "@sso-auditor/mcp"] }` under `mcpServers` in `~/.cursor/mcp.json` | [cursor.md](docs/install/cursor.md) | Untested, written from the official docs |
+| VS Code + GitHub Copilot | add the same `mcpServers` entry (with `"type": "stdio"`) to `~/.copilot/mcp-config.json` | [vscode-copilot.md](docs/install/vscode-copilot.md) | Untested, written from the official docs |
+
+"Tested: pending maintainer verification" means the maintainer will mark the page tested after running it end to end. The "Untested" pages follow each app's official docs (linked at the top of each page), and nobody has confirmed them in the app yet. Reports and fixes are welcome.
+
+### Claude Code plugin
+
+The plugin installs the MCP server plus an `sso-audit` skill with the audit workflow. In Claude Code:
+
+```
+/plugin marketplace add andresbeltre/sso-auditor-agent
+/plugin install sso-auditor@sso-auditor
+```
+
+The plugin starts the server with `npx -y @sso-auditor/mcp`, so it needs the published package. Details and the one-step `--marketplace` form: [docs/install/claude-code.md](docs/install/claude-code.md).
+
+### ChatGPT
+
+Not supported directly. ChatGPT connects only to remote MCP servers over HTTPS, and SSO Auditor ships only a local stdio server. OpenAI's Secure MCP Tunnel (`tunnel-client`) can forward ChatGPT to a local stdio server; that route isn't documented or tested here. See OpenAI's [Connecting custom MCP servers in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) and [Secure MCP tunnels](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels.md).
+
+## Install the CLI
 
 ```bash
-git clone https://github.com/andresbeltre/sso-auditor-agent
-cd sso-auditor-agent
-npm install
-cp .env.example .env
-# Edit .env and add your ANTHROPIC_API_KEY
+npm install -g @sso-auditor/cli        # after publish
+export ANTHROPIC_API_KEY=sk-ant-...
+sso-auditor audit --text AADSTS50105
+sso-auditor audit -i saml-response.xml --idp-metadata idp.xml --sp-metadata sp.xml
+sso-auditor audit --image error.png    # screenshot, sent to Anthropic unmasked
 ```
 
-### Build and test
+Every flag and environment variable is in [packages/cli/README.md](packages/cli/README.md).
 
-```bash
-npm run build   # tsc -b, emits packages/*/dist
-npm test        # vitest across all packages
-bash scripts/check-pack.sh   # pack + install check (no API calls)
-```
+## Privacy
 
-### Run the demos
+- Give files by absolute path. The local process reads them and keeps them in memory. The model sees an `artifact_id`, the detected type and masked results.
+- Masking is on by default. It hides people (email local parts, names, user IDs, groups, roles, IPs, phone numbers) and keeps structure (domains, entity IDs, URLs, tenant and client IDs, certificates, timestamps, error codes, attribute names). Checks that need the real values, such as "NameID differs from the expected user only by letter case", run locally and return the verdict, not the values.
+- Cookies, `Authorization` headers, passwords, client secrets, tokens, signature values and SAML session indexes are always removed, even with masking off.
+- Pasted content and screenshots aren't protected: your AI app has already sent them to its provider.
+- The MCP server makes no network calls. The CLI talks only to the Anthropic API. No telemetry.
+- The MCP server reads only inside the folders your app shares (MCP roots), when the app supports them. Both the server and the CLI also honour `SSO_AUDITOR_ALLOWED_DIRS` if you set it. The server refuses files over 10 MB, and HAR files over 100 MB.
 
-Each `demo:*` script runs `tsc -b` first, because the CLI source imports
-`@sso-auditor/core` from its built `packages/core/dist` (not committed). The
-demos call the Anthropic API, so they need `ANTHROPIC_API_KEY` in `.env`.
+Exactly what is masked, kept and removed in each mode: [docs/privacy.md](docs/privacy.md).
 
-```bash
-# Broken SAML with metadata cross-reference (most impressive demo)
-npm run demo:broken
+## IdP coverage
 
-# Expired SAML assertion
-npm run demo:expired
+The error catalog covers **Microsoft Entra ID, Okta, Google Workspace, AD FS and Ping Identity (PingFederate / PingOne)**, plus IdP-neutral SAML 2.0 status codes. Each entry stores the vendor documentation page it was written from, and each IdP has synthetic fixtures in [`fixtures/<idp>/`](fixtures). Each entry carries the label `vendor-docs` (written from the vendor's documentation, not yet checked in a live tenant) or `live-tenant`; when the vendor docs don't state a fix step's admin-console path, the tool output flags that step as unconfirmed.
 
-# Azure AD error code
-npm run demo:error
-```
+Per-IdP entry counts, verification levels, unconfirmed counts and every entry with its source link: [docs/idp-coverage.md](docs/idp-coverage.md) (generated from the catalog).
 
-### Audit your own artifacts
-
-Run `npm run build` once first (and again after changing `packages/core`), so
-`@sso-auditor/core` resolves to an up-to-date `packages/core/dist`.
-
-```bash
-# SAML assertion from a failed SSO login (paste the base64 from browser devtools)
-npx tsx packages/cli/src/index.ts audit --text "PHNhbWxwOlJlc3BvbnNl..."
-
-# SAML XML file + metadata for full diagnosis
-npx tsx packages/cli/src/index.ts audit \
-  -i path/to/saml-response.xml \
-  --idp-metadata path/to/idp-metadata.xml \
-  --sp-metadata path/to/sp-metadata.xml
-
-# OIDC token
-npx tsx packages/cli/src/index.ts audit --text "eyJhbGciOiJSUzI1NiIs..."
-
-# Azure AD error code
-npx tsx packages/cli/src/index.ts audit --text "AADSTS50105"
-
-# Output as JSON (for scripting)
-npx tsx packages/cli/src/index.ts audit -i assertion.xml --json
-```
-
----
-
-## Example output
-
-Against `fixtures/saml-response-broken.xml` (with IdP + SP metadata):
-
-```
-  SSO Auditor Agent
-  Detected: saml response xml
-
-  ✓ parse_saml_response
-  ✓ validate_saml_conditions
-  ✓ parse_idp_metadata
-  ✓ parse_sp_metadata
-  ✓ compare_metadata
-  ✓ generate_diagnosis_report
-
-  SSO AUDITOR — DIAGNOSIS REPORT
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  Protocol:  SAML
-
-  Summary:
-    The assertion has three configuration errors preventing
-    authentication: a mismatched audience, the wrong NameID
-    format, and missing required user attributes.
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  3 ISSUES FOUND   CRITICAL ×1   HIGH ×1   MEDIUM ×1
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ✖  CRITICAL  Assertion audience mismatch
-    SP entity ID "https://my-app.example.com" not found in
-    assertion audiences: ["https://staging.my-app.example.com"]
-    Affects:  IdP
-    Fix:
-      1. In Okta: Applications → [App] → SAML Settings →
-         Audience URI (SP Entity ID)
-      2. Set to exactly: https://my-app.example.com
-      3. Check for trailing slashes — entity IDs are exact-match
-
-  ●  [HIGH]  NameID format incompatible with SP
-    Assertion sends transient NameID but SP requires
-    emailAddress or persistent (from SP metadata).
-    Affects:  IdP
-    Fix:
-      1. In Okta: Applications → [App] → SAML Settings →
-         Name ID Format → set to EmailAddress
-      2. Verify the attribute mapped to NameID is the user's email
-
-  ◐  [MEDIUM]  Missing required user attributes
-    SP metadata declares firstName, lastName, groups as required
-    but assertion only contains email.
-    Affects:  Config
-    Fix:
-      1. In Okta: Applications → [App] → Attribute Statements
-      2. Add mappings: firstName → user.firstName,
-         lastName → user.lastName, groups → appuser.groups
-
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  Tools used: parse_saml_response → validate_saml_conditions
-              → parse_idp_metadata → parse_sp_metadata
-              → compare_metadata → generate_diagnosis_report
-  Iterations: 3
-```
-
----
-
-## Project structure
+## Repository layout
 
 ```
 sso-auditor-agent/
+├── README.md
+├── LICENSE                       MIT
+├── package.json                  private npm workspace root (scripts below)
+├── tsconfig.json                 project references: core, cli, mcp
+├── tsconfig.base.json
+├── vitest.config.ts
+├── .env.example                  CLI environment variables
+├── .claude-plugin/
+│   └── marketplace.json          makes this repo a Claude Code plugin marketplace
 ├── packages/
-│   ├── core/                  # @sso-auditor/core: library, no LLM calls
+│   ├── core/                     @sso-auditor/core (library, no bin)
 │   │   ├── src/
-│   │   │   ├── index.ts       # Public exports (TOOL_DEFINITIONS, executeTool, ...)
-│   │   │   ├── method.ts      # AUDIT_METHOD: shared analysis methodology
-│   │   │   ├── types.ts       # Shared types
-│   │   │   ├── tools/         # Tool registry + SAML/OIDC/metadata/report handlers
-│   │   │   ├── parsers/       # detect, saml, jwt, metadata (pure, testable)
-│   │   │   └── validators/    # time.ts, error-codes.ts
-│   │   └── tests/             # Unit tests, zero LLM calls
-│   │
-│   └── cli/                   # @sso-auditor/cli: `sso-auditor` command
-│       ├── src/
-│       │   ├── index.ts       # Entry point + commander CLI
-│       │   ├── agent/         # Agentic loop (Claude <-> tools)
-│       │   └── output/        # Chalk terminal output + JSON mode
+│   │   │   ├── index.ts          public API
+│   │   │   ├── method.ts         AUDIT_METHOD: CLI system prompt and MCP instructions
+│   │   │   ├── session.ts        AuditSession: artifact store + masker + path policy
+│   │   │   ├── artifacts/        in-memory store, file reading and path rules
+│   │   │   ├── masking/          masker, text patterns, per-shape masking
+│   │   │   ├── parsers/          SAML, metadata, JWT, input type detection
+│   │   │   ├── validators/       time conditions, error-code lookup
+│   │   │   ├── catalog/          error catalog, one file per IdP, evidence steps, coverage
+│   │   │   ├── har/              HAR detection and extraction
+│   │   │   └── tools/            tool definitions, handlers, registry
+│   │   └── tests/
+│   ├── mcp/                      @sso-auditor/mcp (bin: sso-auditor-mcp)
+│   │   ├── src/                  server.ts (tools, prompts, roots), stdio.ts (bin), prompts.ts, roots.ts
+│   │   └── tests/
+│   └── cli/                      @sso-auditor/cli (bin: sso-auditor)
+│       ├── src/                  index.ts (commander), cli.ts, agent/ (Claude loop, inputs), output/
 │       └── tests/
-│
-├── fixtures/                  # Realistic test artifacts
-│   ├── saml-response-valid.xml
-│   ├── saml-response-expired.xml
-│   ├── saml-response-broken.xml   # Multi-issue: audience + NameID + attrs
-│   ├── idp-metadata.xml           # Okta-style
-│   └── sp-metadata.xml            # Enterprise SP with required attributes
-│
-└── scripts/
-    └── check-pack.sh          # Packs both packages and verifies a clean install
+├── plugins/
+│   └── claude-code/              Claude Code plugin: .mcp.json, plugin manifest, sso-audit skill
+├── fixtures/                     synthetic test data only
+│   ├── entra/ okta/ google/ adfs/ ping/    per-IdP SAML response, metadata, ID token
+│   ├── har/                      HAR captures (generated by scripts/gen-har-fixtures.mjs)
+│   └── *.xml                     generic SAML responses and metadata used by the demos
+├── scripts/
+│   ├── check-pack.sh             pack all three packages, install the tarballs, smoke-test
+│   ├── mcp-roundtrip.mjs         raw JSON-RPC round trip against an MCP stdio server
+│   ├── gen-coverage-doc.mjs      writes docs/idp-coverage.md
+│   ├── gen-har-fixtures.mjs      writes fixtures/har/
+│   └── sync-skill.mjs            copies AUDIT_METHOD into the plugin's SKILL.md
+└── docs/
+    ├── install/                  one page per app
+    ├── privacy.md
+    ├── idp-coverage.md           generated
+    └── superpowers/              design spec and implementation plans
 ```
 
----
+`fixtures/real/` is gitignored: put real captures there if you must keep them in the checkout, and never commit them.
 
-## Tech stack
+## Development
 
-| | Library | Why |
-|---|---|---|
-| **LLM** | `@anthropic-ai/sdk` | Best tool-use support, claude-opus-5-5 |
-| **XML parsing** | `fast-xml-parser` | Namespace-aware, handles SAML XML structure |
-| **JWT** | Node built-ins | base64url decode of header and payload, no signature verification |
-| **CLI** | `commander` + `chalk` | Standard Node.js CLI tools |
-| **Tests** | `vitest` | Fast, ESM-native, TypeScript without config |
-| **Runtime** | `tsx` | Run TypeScript directly during development |
+Node.js 20 or later.
 
----
-
-## Configuration
-
-```env
-# .env
-ANTHROPIC_API_KEY=sk-ant-...          # Required
-ANTHROPIC_MODEL=claude-opus-5-5       # Optional, default: claude-opus-5-5
-ANTHROPIC_EFFORT=medium               # Optional: low | medium | high | xhigh | max
-AGENT_MAX_ITERATIONS=10               # Optional, default: 10
+```bash
+npm install
+npm run build              # tsc -b: emits packages/*/dist
+npm test                   # vitest, all packages; no network, no API calls
+npm run check:mcp          # build, then a stdio round trip against packages/mcp/dist/stdio.js
+bash scripts/check-pack.sh # pack core, cli and mcp, install the tarballs in a temp project, smoke-test the bins
+npm run sync:skill         # after changing AUDIT_METHOD in core: regenerate the plugin skill's method block
+npm run docs:coverage      # after changing the catalog: regenerate docs/idp-coverage.md
 ```
 
----
+Tests fail when the plugin skill or `docs/idp-coverage.md` drift from the code, and when a relative link in the docs points to a missing file.
 
-## Extending
+The demos run the CLI against the fixtures and call the Anthropic API, so they need `ANTHROPIC_API_KEY` (in your shell or in a `.env` file at the repo root; see [.env.example](.env.example)):
 
-### Add a new tool
+```bash
+npm run demo:broken   # SAML response with audience, NameID and attribute problems, plus both metadata files
+npm run demo:expired  # expired SAML assertion
+npm run demo:error    # the error code AADSTS50105
+```
 
-1. Write a handler function in the relevant `src/tools/*.ts` file
-2. Add the tool definition (JSON schema) to `TOOL_DEFINITIONS` in `src/tools/registry.ts`
-3. Add the handler to the `HANDLERS` map in `src/tools/registry.ts`
-4. The agent will automatically be able to call it — no other changes needed
+## Contributing
 
-### Add a new error code
+Issues and pull requests are welcome, especially:
 
-Edit `src/validators/error-codes.ts` — the lookup table is plain TypeScript objects.
+- **Live-tenant verification** of catalog entries: say which codes you checked, in which IdP, and what you saw. See [docs/idp-coverage.md](docs/idp-coverage.md#contributing-a-verification).
+- **Install confirmations** for the untested apps, or fixes to their pages.
+- **New catalog entries**, each with the vendor documentation URL it comes from (sources must be on an official vendor or standards host, see `OFFICIAL_SOURCE_HOSTS` in core). Never invent a menu path: if the docs don't state it, mark the step `pathConfirmed: false` with a note.
 
-### Swap the LLM
-
-The agent loop in `src/agent/agent.ts` uses the standard Anthropic messages API. Swapping to a different provider means replacing the `client.messages.create` call and reformatting the tool schema — the parsers, validators, and tools are completely provider-agnostic.
-
----
+Before opening a pull request, run `npm run build && npm test && bash scripts/check-pack.sh`. Use only synthetic data in fixtures and tests, with `example.com`, `example.org` or `example.net` domains; a test fails if a per-IdP fixture contains an email at any other domain.
 
 ## License
 
-MIT
+[MIT](LICENSE). The CLI depends on `@anthropic-ai/sdk`, which is Apache-2.0.
