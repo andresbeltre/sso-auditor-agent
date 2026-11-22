@@ -1,19 +1,11 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { InputType, DiagnosisReport } from "@sso-auditor/core";
+import type { DiagnosisReport } from "@sso-auditor/core";
 
 // ── Input ─────────────────────────────────────────────────────────────────────
 
-export interface AgentInput {
-  raw: string;
-  type: InputType;
-  // Optional supplementary inputs (user can provide multiple)
-  supplementary?: {
-    idpMetadata?: string;
-    spMetadata?: string;
-    expectedIssuer?: string;
-    expectedAudience?: string;
-  };
-}
+// Prepared locally by prepareInputs (see inputs.ts): raw content stays in the
+// session's store; only ids and masked summaries reach the model.
+export type { PreparedInput as AgentInput } from "./inputs.js";
 
 // ── Tool call tracking ────────────────────────────────────────────────────────
 
