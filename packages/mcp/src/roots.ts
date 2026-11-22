@@ -5,9 +5,8 @@ import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
  * Ask the connected client for its workspace roots and return them as local
  * paths. Returns undefined when the client did not declare the `roots`
  * capability; non-file:// roots are skipped.
- *
- * NOTE: Phase 2 will wire this function into core's upcoming allowed-roots
- * API. Nothing calls it yet.
+
+ * createServer feeds the result into the session's allowed roots.
  */
 export async function listClientRoots(server: Server): Promise<string[] | undefined> {
   if (!server.getClientCapabilities()?.roots) return undefined;
