@@ -37,7 +37,7 @@ const SECRETS = [
   "rt_9f8e7d6c5b4a3f2e1d0c9b8a", "_sessidx_SECRET42", "SigValueXYZ987",
   "Jane.Doe", "jane.doe", "Jane Doeberg", "Doeberg", "Finance-Admins", "VPN Users",
   "GlobalReader", "203.0.113.42", "415 555 0134", "SIGVALUEzzz123", "00u1abcd",
-  "sess-cookie-value", "Bearer eyJ", JWT, SIG,
+  "sess-cookie-value", "Bearer eyJ", JWT, SIG, "john_smith",
 ];
 // Fake credentials and personal values planted in fixtures/har/ (scripts/gen-har-fixtures.mjs).
 const HAR_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../fixtures/har");
@@ -103,7 +103,12 @@ describe("privacy leak test", () => {
     // C1: single-line files must not be echoed by load_artifact.
     const tmpDir = mkdtempSync(join(tmpdir(), "sso-leak-"));
     try {
-      for (const [f, text] of [["name.txt", "Jane Doeberg"], ["tok.txt", "rt_9f8e7d6c5b4a3f2e1d0c9b8a"]] as const) {
+      for (const [f, text] of [
+        ["name.txt", "Jane Doeberg"],
+        ["tok.txt", "rt_9f8e7d6c5b4a3f2e1d0c9b8a"],
+        ["snake.txt", "john_smith"],
+        ["code-and-name.txt", "AADSTS50105 john_smith"],
+      ] as const) {
         writeFileSync(join(tmpDir, f), text);
         await call("load_artifact", { path: join(tmpDir, f) });
       }
