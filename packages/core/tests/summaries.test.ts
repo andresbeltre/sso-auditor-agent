@@ -47,6 +47,12 @@ describe("summarizeArtifact on one-line inputs", () => {
     expect(JSON.stringify(s)).not.toContain("E7654321");
   });
 
+  it("lists a standard OAuth code that is not in the catalog", () => {
+    const s = summarize("unsupported_response_type for bob_smith");
+    expect(JSON.stringify(s)).not.toContain("bob_smith");
+    expect(s.errorCodes).toEqual(["unsupported_response_type"]);
+  });
+
   it("keeps a catalog code with message text but hides the text", () => {
     const s = summarize("invalid_grant: token for john_smith expired");
     expect(JSON.stringify(s)).not.toContain("john_smith");

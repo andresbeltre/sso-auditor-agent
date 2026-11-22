@@ -108,6 +108,9 @@ export function summarizeArtifact(a: StoredArtifact, m: Masker): Record<string, 
       const t = a.content.trim();
       if (isKnownCodeShape(t)) return { code: m.text(t) };
       const codes = extractErrorCodes(t);
+      for (const word of t.match(/[a-z]+(?:_[a-z]+)+/g) ?? []) {
+        if (OAUTH_ERROR_CODES.has(word) && !codes.includes(word)) codes.push(word);
+      }
       return {
         length: t.length,
         note: "Short text; not shown. If it is an error code, pass it to lookup_error_code.",
