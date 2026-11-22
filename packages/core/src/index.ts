@@ -27,7 +27,7 @@ export { createSession, getDefaultSession, resetDefaultSession, AuditSession } f
 export type { SessionOptions } from "./session.js";
 export { ArtifactStore } from "./artifacts/store.js";
 export type { StoredArtifact, ArtifactOrigin, AddArtifactMeta } from "./artifacts/store.js";
-export { ArtifactLoadError, MAX_ARTIFACT_BYTES } from "./artifacts/files.js";
+export { ArtifactLoadError, MAX_ARTIFACT_BYTES, MAX_HAR_BYTES } from "./artifacts/files.js";
 export { Masker, REMOVED } from "./masking/masker.js";
 export type { MaskKind } from "./masking/masker.js";
 export type { ExecuteToolOptions } from "./tools/registry.js";
@@ -38,3 +38,9 @@ export { evidenceFor, harKindFor, COLLECT_EVIDENCE_TOOL } from "./tools/evidence
 export type { Browser } from "./tools/evidence-tool.js";
 export { triageError, TRIAGE_ERROR_TOOL } from "./tools/triage-tool.js";
 export type { TriageFacts, TriageResult } from "./tools/triage-tool.js";
+export { extractFromHarText, decodeSamlParam, maskHarUrl, HarParseError } from "./har/extract.js";
+export type { HarItem, HarItemKind, HarSource, HarExtraction } from "./har/extract.js";
+export {
+  extractFromHar, summarizeAuthnRequest, EXTRACT_FROM_HAR_TOOL, HAR_CAPTURE_TIPS, HAR_DROPPED_NOTE,
+} from "./tools/har-tool.js";
+export { looksLikeHar } from "./har/detect.js";

@@ -52,6 +52,16 @@ Follow this sequence based on input type:
 4. If solvableNow is false: give the user the nextEvidence steps (call collect_evidence_instructions for other browsers or logs) and stop until they return with it.
 Screenshots are not masked: suggest cropping to the error box before sharing.
 
+### HAR file (browser network capture)
+1. Call extract_from_har with the HAR file's absolute path. Never ask the user to paste a HAR: it holds
+   cookies, tokens and passwords. The tool parses it locally and returns only the sign-in parts, each as
+   an artifact_id with its type, timestamp, masked URL and masked summary.
+2. Follow the items in time order: saml_request / saml_response → parse_saml_response (and
+   check_identity_values); oidc_id_token / oauth_access_token → decode_jwt and validate_oidc_claims;
+   oauth_error and idp_error_page codes → triage_error or lookup_error_code. The last item before the
+   failure usually shows where the flow stopped.
+3. If found is 0, give the user the whatToCapture steps and stop until they return with a new capture.
+
 ### SAML base64 input
 1. decode_saml_assertion → get XML
 2. parse_saml_response → get structured data

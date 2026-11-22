@@ -39,6 +39,22 @@ const SECRETS = [
   "GlobalReader", "203.0.113.42", "415 555 0134", "SIGVALUEzzz123", "00u1abcd",
   "sess-cookie-value", "Bearer eyJ", JWT, SIG,
 ];
+// Fake credentials and personal values planted in fixtures/har/ (scripts/gen-har-fixtures.mjs).
+const HAR_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../fixtures/har");
+const HAR_FILES = ["saml-post", "saml-redirect", "oidc-code-id-token", "error-redirect", "noise"].map((n) =>
+  join(HAR_DIR, `${n}.har`),
+);
+const HAR_CREDENTIALS = [
+  "HARCOOKIE", "HARBEARER", "HARPASS", "HARREFRESH", "HAROPAQUE", "HARCODE", "HARVERIFIER", "HARSECRET",
+  "HARSTATE", "HARRELAY", "HARSIGVALUE", "SEFSU0lHVkFMVUUteno5", "HARBODY", "HARSESSIONIDX",
+  "HARSESSIONSTATE", "api.example.net", "cdn.example.net", "/api/login",
+];
+const HAR_PERSONAL = ["patrizia", "Patrizia", "Exampleton", "HAR-Finance-Team", "HARSUB", "33333333-dddd"];
+SECRETS.push(...HAR_CREDENTIALS, ...HAR_PERSONAL);
+// The nonce is a claim decode_jwt shows (needed for nonce-mismatch checks); extract_from_har must not
+// echo it from the authorize URL.
+const HAR_URL_ONLY = ["HARNONCE"];
+
 const TENANT = "11111111-2222-3333-4444-555555555555";
 const ISSUER = "https://dev-123456.okta.com/app/exk1abc/sso/saml/metadata";
 const FREE = "User Jane.Doe@contoso.com from 203.0.113.42 failed";
@@ -150,6 +166,26 @@ describe("privacy leak test", () => {
     await call("parse_idp_metadata", { xml: `<EntityDescriptor><IDPSSODescriptor/>${FREE}</EntityDescriptor>` });
     await call("parse_sp_metadata", { xml: `<EntityDescriptor><SPSSODescriptor/>${FREE}</EntityDescriptor>` });
 
+    // HAR extraction, then every downstream tool on the returned ids.
+    for (const file of HAR_FILES) {
+      const r = await call("extract_from_har", { path: file });
+      for (const v of HAR_URL_ONLY) expect(JSON.stringify(r)).not.toContain(v);
+      for (const e of ((r as any).data?.extracted ?? []) as { artifact_id?: string; type: string }[]) {
+        if (!e.artifact_id) continue;
+        if (e.type === "saml_response") {
+          await call("parse_saml_response", { artifact_id: e.artifact_id });
+          await call("check_identity_values", { artifact_id: e.artifact_id, expectedUser: "patrizia.exampleton@example.com" });
+        } else if (e.type === "saml_request") {
+          await call("parse_saml_response", { artifact_id: e.artifact_id });
+        } else if (e.type === "oidc_id_token" || e.type === "oauth_access_token") {
+          await call("decode_jwt", { artifact_id: e.artifact_id });
+          await call("validate_oidc_claims", { artifact_id: e.artifact_id });
+        }
+      }
+    }
+    const harLoaded = await call("load_artifact", { path: HAR_FILES[2]! });
+    await call("extract_from_har", { artifact_id: (harLoaded as any).data.artifact_id });
+
     assertClean(
       "masker.deep headers",
       session.masker.deep({ headers: { Cookie: "sess-cookie-value", Authorization: "Bearer eyJabc" } }),
@@ -164,6 +200,18 @@ describe("privacy leak test", () => {
     expect(all).toContain(TENANT);
     expect(all).toContain(ISSUER);
     expect(all).toContain("http://schemas.xmlsoap.org/claims/groups");
+  });
+
+  it("masking off: HAR credentials, unrelated requests and bodies still never appear", async () => {
+    const session = createSession({ mask: false, allowedRoots: null, env: {} });
+    for (const file of HAR_FILES) {
+      const r = await executeTool("extract_from_har", { path: file }, { session });
+      expect(r.success).toBe(true);
+      const json = JSON.stringify(r);
+      for (const s of [...HAR_CREDENTIALS, ...HAR_URL_ONLY]) {
+        if (json.includes(s)) throw new Error(`${file} leaked ${s} with masking off`);
+      }
+    }
   });
 
   it("masking off still removes signature values and session indexes", async () => {

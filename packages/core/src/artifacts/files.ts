@@ -3,6 +3,12 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MAX_ARTIFACT_BYTES = 10 * 1024 * 1024;
+/** HAR exports routinely exceed 10 MB; only extract_from_har reads them, and never stores the raw file. */
+export const MAX_HAR_BYTES = 100 * 1024 * 1024;
+
+export interface ReadOptions {
+  maxBytes?: number;
+}
 
 export class ArtifactLoadError extends Error {
   readonly path: string;
@@ -80,7 +86,12 @@ async function resolveViaParent(filePath: string): Promise<string> {
   }
 }
 
-export async function readArtifactFile(filePath: string, policy: PathPolicy): Promise<string> {
+export async function readArtifactFile(
+  filePath: string,
+  policy: PathPolicy,
+  opts: ReadOptions = {},
+): Promise<string> {
+  const maxBytes = opts.maxBytes ?? MAX_ARTIFACT_BYTES;
   const shown = typeof filePath === "string" ? filePath : String(filePath);
   const fail = (reason: string): never => {
     throw new ArtifactLoadError(shown, reason);
@@ -128,8 +139,8 @@ export async function readArtifactFile(filePath: string, policy: PathPolicy): Pr
   }
   if (!st.isFile()) return fail("not a regular file");
   const size = st.size;
-  if (size > MAX_ARTIFACT_BYTES) {
-    fail(`file is ${(size / (1024 * 1024)).toFixed(1)} MB; the limit is 10 MB`);
+  if (size > maxBytes) {
+    fail(`file is ${(size / (1024 * 1024)).toFixed(1)} MB; the limit is ${Math.round(maxBytes / (1024 * 1024))} MB`);
   }
 
   let text: string;

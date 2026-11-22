@@ -4,6 +4,7 @@ import {
   normalizeRoot,
   parseAllowedDirs,
   readArtifactFile,
+  MAX_HAR_BYTES,
   type PathPolicy,
 } from "./artifacts/files.js";
 import { Masker } from "./masking/masker.js";
@@ -56,14 +57,25 @@ export class AuditSession {
     return this.allowedDirs;
   }
 
-  async loadFile(filePath: string): Promise<StoredArtifact> {
-    const policy: PathPolicy = {
+  private pathPolicy(): PathPolicy {
+    return {
       roots: this.roots,
       allowedDirs: this.allowedDirs,
       ...(this.allowedDirsError !== undefined ? { allowedDirsError: this.allowedDirsError } : {}),
     };
-    const content = await readArtifactFile(filePath, policy);
+  }
+
+  async loadFile(filePath: string): Promise<StoredArtifact> {
+    const content = await readArtifactFile(filePath, this.pathPolicy());
     return this.store.add(content, { origin: "file", path: filePath });
+  }
+
+  /**
+   * Read a HAR file under the same path rules as loadFile, with the larger HAR limit
+   * (MAX_HAR_BYTES). The text is returned to the caller and NOT stored in the session.
+   */
+  async readHarFile(filePath: string): Promise<string> {
+    return readArtifactFile(filePath, this.pathPolicy(), { maxBytes: MAX_HAR_BYTES });
   }
 
   addArtifact(content: string, meta?: AddArtifactMeta): StoredArtifact {

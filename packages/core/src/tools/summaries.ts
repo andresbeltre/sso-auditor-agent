@@ -5,6 +5,7 @@ import { decodeBase64Saml, parseSamlXml } from "../parsers/saml.js";
 import { parseIdpMetadata, parseSpMetadata } from "../parsers/metadata.js";
 import { decodeJwt } from "../parsers/jwt.js";
 import { lookupErrorCode } from "../validators/error-codes.js";
+import { looksLikeHar } from "../har/detect.js";
 
 // A short single-line file is shown only if it is a known error code or has a strict code shape.
 const CODE_SHAPE =
@@ -81,6 +82,9 @@ export function summarizeArtifact(a: StoredArtifact, m: Masker): Record<string, 
       };
     }
     default:
+      if (looksLikeHar(a.content)) {
+        return { kind: "har", note: "HAR capture; content not shown. Call extract_from_har with this artifact_id." };
+      }
       return {
         lines: a.content.split(/\r?\n/).length,
         note: "Type not recognised; content not shown.",
