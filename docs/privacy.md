@@ -48,7 +48,7 @@ Values masked earlier in a session are also replaced wherever they show up later
 
 SAML attributes and JWT claims are handled differently when the name is not recognised: an unrecognised **SAML attribute** value is masked (`value_<8 hex>`), because attribute values are almost always about the person; an unrecognised **JWT claim** is kept as-is, apart from the pattern pass (emails, IPs, phone numbers) that runs on every string.
 
-A one-line input (for example a pasted `--text` value, or a short file) is shown as-is only when the whole line is a catalog error code or alias, a vendor-format code (`AADSTS…`, Okta `E000…`, `MSIS…`), a SAML 2.0 status URN, or a standard OAuth 2.0 / OIDC error code (such as `invalid_grant` or `interaction_required`). Anything else (such as `john_smith`) is not shown. If the line contains a code followed by other text, only the codes found are listed (`errorCodes`).
+A one-line input (for example a pasted `--text` value, or a short file) is shown as-is only when the whole line is a catalog error code or alias, a vendor-format code (`AADSTS` plus 5 to 9 digits, Okta `E0000` plus 3 digits, `MSIS` plus 4 digits), a SAML 2.0 status URN, or a standard OAuth 2.0 / OIDC error code (such as `invalid_grant` or `interaction_required`). Anything else (such as `john_smith`, or an employee number like `E1234567`) is not shown. If the line has other text around a code, only the codes found in it (catalog, vendor-format, SAML status and standard OAuth codes) are listed, in `errorCodes`.
 
 ### Kept (structure)
 
@@ -78,7 +78,7 @@ Artifact ids last as long as the server process. After the app restarts the serv
 
 ### MCP server: pasted content
 
-Every tool that takes a file also accepts pasted content (`xml`, `base64`, `token`, `content`). This works, but the content was already in the conversation, so your AI provider has it. The result includes a `privacyNote` saying so and pointing to `load_artifact`. Results are still masked.
+Every tool that takes a file, except `load_artifact` and `extract_from_har`, also accepts pasted content (`xml`, `base64`, `token`, `content`). This works, but the content was already in the conversation, so your AI provider has it. The result includes a `privacyNote` saying so and pointing to `load_artifact`. Results are still masked.
 
 ### MCP server: masking off
 
@@ -103,19 +103,19 @@ There is no masking inside images. Crop to the error box so names, emails and te
 
 `extract_from_har` reads the HAR locally and returns only the sign-in parts:
 
-- **Returned (masked):** SAML responses and requests (stored as artifacts, summarized), JWT-shaped ID and access tokens (stored, summarized), OAuth error codes, the presence of an authorization code, and IdP error pages (URL, status and the catalog error codes found). URLs keep scheme, host and path; query and fragment values are replaced by `***` except `client_id`, `response_type`, `response_mode`, `scope`, `prompt`, `redirect_uri`, `error`, `SigAlg`, `wa`, `wtrealm`. Path segments holding an email, a JWT, an Okta user id or a long opaque value are masked too.
-- **Never returned:** cookies, `Authorization` and all other headers, requests unrelated to sign-in, response bodies, OAuth `error_description` text (it can name the user; only catalog codes found in it are returned), authorization codes, opaque and refresh tokens, PKCE code verifiers, and client secrets. These are not stored either; their presence is reported only.
+- **Returned (masked):** SAML responses and requests (stored as artifacts, summarized), JWT-shaped ID and access tokens (stored, summarized), OAuth error codes, the presence of an authorization code, and IdP error pages (URL, status and the error codes found: catalog codes and vendor-format codes). URLs keep scheme, host and path; query and fragment values are replaced by `***` except `client_id`, `response_type`, `response_mode`, `scope`, `prompt`, `redirect_uri`, `error`, `SigAlg`, `wa`, `wtrealm`. Path segments holding an email, a JWT, an Okta user id or a long opaque value are masked too.
+- **Never returned:** cookies, `Authorization` and all other headers, requests unrelated to sign-in, response bodies, OAuth `error_description` text (it can name the user; only catalog and vendor-format codes found in it, and catalog entries matched from its wording, are returned), authorization codes, opaque and refresh tokens, PKCE code verifiers, and client secrets. These are not stored either; their presence is reported only.
 - **Not stored:** the HAR itself, when read by path. Only the extracted items are stored.
 
 This holds with masking off too.
 
 ## Path rules
 
-These apply to every file read, in both the MCP server and the CLI (the CLI turns relative paths into absolute ones first, from your current directory).
+These apply to every file read by the tools, in both the MCP server and the CLI (the CLI turns relative paths into absolute ones first, from your current directory). The one exception is the CLI's `--image` screenshot, which the CLI reads directly: it must be a PNG, JPEG, GIF or WebP file, but `SSO_AUDITOR_ALLOWED_DIRS` and the other rules below don't apply to it.
 
 - **Absolute paths only.** Desktop apps often start servers with the working directory `/`, so a relative path would be ambiguous. Relative and `~` paths are refused.
-- **MCP roots.** If your AI app supports MCP roots (it tells the server which folders you've shared), reads are limited to those folders. Until the app sends its roots list, every read is refused. If the app declares roots support but shares no folders, every read is refused. If the app does not support roots, there is no roots restriction. The server follows `roots/list_changed` notifications. Roots can be absolute paths or `file://` URIs.
-- **`SSO_AUDITOR_ALLOWED_DIRS`** restricts reads further, in both the MCP server and the CLI. Set it to one or more absolute directories separated by `:` (macOS/Linux) or `;` (Windows). Reads outside them are refused. If any entry is not absolute, every read is refused. An empty value means unset.
+- **MCP roots.** If your AI app supports MCP roots (it tells the server which folders you've shared), reads are limited to those folders. Until the app sends its roots list, every read is refused. If the app declares roots support but shares no folders, every read is refused. If the app does not support roots, there is no roots restriction. The server follows `roots/list_changed` notifications. Apps send roots as `file://` URIs; other URIs are ignored, so an app that shares only non-file roots gets every read refused.
+- **`SSO_AUDITOR_ALLOWED_DIRS`** restricts reads further, in both the MCP server and the CLI (not the CLI's `--image`). Set it to one or more absolute directories separated by `:` (macOS/Linux) or `;` (Windows). Reads outside them are refused. If any entry is not absolute, every read is refused. An empty value means unset.
 - **Symlinks are resolved** before the checks, so a link inside an allowed folder that points outside it is refused.
 - **Files outside the allowed folders reveal nothing**, not even whether they exist.
 - **Errors never echo file content**: only the path and a reason (for example `file not found`, `outside SSO_AUDITOR_ALLOWED_DIRS`).
@@ -126,7 +126,7 @@ These apply to every file read, in both the MCP server and the CLI (the CLI turn
 | Limit | Value |
 |---|---|
 | File read by path (`load_artifact`, parse tools, CLI `-i` / metadata) | 10 MB |
-| Pasted content | 10 MB |
+| Content pasted into a tool call (MCP) | 10 MB (the CLI's `--text` has no size check) |
 | HAR read by path (`extract_from_har`, CLI `--har`, or a CLI `-i` file ending in `.har` or starting with `{"log":`) | 100 MB |
 | HAR loaded with `load_artifact` and passed by `artifact_id` | 10 MB (the normal file limit) |
 | Each decoded SAML message in a HAR | 1 MB |

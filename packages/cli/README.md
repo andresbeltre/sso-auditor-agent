@@ -37,7 +37,7 @@ Everywhere below, replace `sso-auditor` with `node <repo>/packages/cli/dist/inde
 | `ANTHROPIC_MODEL` | no | `claude-opus-5-5` | Model id for every request. |
 | `ANTHROPIC_EFFORT` | no | `medium` | Reasoning effort: `low`, `medium`, `high`, `xhigh` or `max`. Any other value prints a warning and uses `medium`. |
 | `AGENT_MAX_ITERATIONS` | no | `10` | Maximum model turns before the agent stops. |
-| `SSO_AUDITOR_ALLOWED_DIRS` | no | unset | Restrict file reads to these absolute directories, separated by `:` (macOS/Linux) or `;` (Windows). See [Path rules](../../docs/privacy.md#path-rules). |
+| `SSO_AUDITOR_ALLOWED_DIRS` | no | unset | Restrict file reads (all inputs except `--image`) to these absolute directories, separated by `:` (macOS/Linux) or `;` (Windows). See [Path rules](../../docs/privacy.md#path-rules). |
 
 On start the CLI loads a `.env` file from the **current directory** (with [dotenv](https://github.com/motdotla/dotenv)), and values in it **override** variables already set in your shell. The repository's [`.env.example`](../../.env.example) lists the variables.
 
@@ -61,8 +61,8 @@ At least one of `-i`, `--text`, `--har` or `--image` is required.
 | `--sp-metadata <file>` | SP metadata XML, for cross-checks. If it can't be read, the run continues with a warning. |
 | `--har <file>` | A browser HAR capture. Only the sign-in parts are extracted, locally (up to 100 MB). A failure stops the run. |
 | `--image <file>` | Screenshot of the error page: PNG, JPEG, GIF or WebP (checked from the file's bytes), at most 3.75 MB. **Sent to Anthropic unmasked**, with a warning on stderr. A failure stops the run. |
-| `--issuer <url>` | Expected OIDC issuer, compared with the token's `iss`. Sent to Claude as given. |
-| `--audience <value>` | Expected OIDC audience, compared with the token's `aud`. Sent to Claude as given. |
+| `--issuer <url>` | Expected OIDC issuer. Sent to Claude as given, for it to pass to `validate_oidc_claims` (which compares it with the token's `iss`). |
+| `--audience <value>` | Expected OIDC audience. Sent to Claude as given, for it to pass to `validate_oidc_claims` (which compares it with the token's `aud`). |
 | `--no-mask` | Turn off people-masking for this run (prints a warning to stderr). Cookies, tokens, passwords and signature values are still removed. |
 | `--json` | Print the report as JSON on stdout. The banner and progress lines are suppressed so stdout is only JSON; warnings still go to stderr. |
 | `-V, --version` | Print the version (top-level: `sso-auditor -V`). |
@@ -101,7 +101,7 @@ node packages/cli/dist/index.js audit -i fixtures/saml-response-broken.xml \
 
 ### Output
 
-The text report lists the protocol, a summary, and each issue with its severity (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFO`), the affected system and numbered fix steps, followed by the tools the model used and the number of iterations. `--json` prints the same report as a `DiagnosisReport` object: `summary`, `protocol` (`saml`, `oidc` or `unknown`), `issues[]` (`severity`, `title`, `detail`, `affectedSystem`, `remediation[]`), `toolCallsUsed[]`, `rawFindings`.
+The text report lists the protocol, a summary, and each issue with its severity (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), the affected system and numbered fix steps, followed by the tools the model used and the number of iterations. `--json` prints the same report as a `DiagnosisReport` object: `summary`, `protocol` (`saml`, `oidc` or `unknown`), `issues[]` (`severity`, `title`, `detail`, `affectedSystem`, `remediation[]`), `toolCallsUsed[]`, `rawFindings`.
 
 The report is unmasked locally before it is printed: masked tokens such as `J***@contoso.com` or `group_3f9a01c2` are replaced by the real values from this run's local session. Real values appear only in your terminal.
 
@@ -127,7 +127,7 @@ Full details per mode, including exactly what masking hides and keeps: [docs/pri
 
 ## Dependencies
 
-`@sso-auditor/core` (MIT), `@anthropic-ai/sdk` ^1.8 (Apache-2.0, compatible with this package's MIT license), `commander`, `chalk`, `dotenv` (MIT).
+`@sso-auditor/core` (MIT), `@anthropic-ai/sdk` ^1.8 (Apache-2.0, compatible with this package's MIT license), `commander`, `chalk` (MIT), `dotenv` (BSD-2-Clause).
 
 ## License
 

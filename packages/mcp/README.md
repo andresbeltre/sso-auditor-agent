@@ -77,7 +77,7 @@ The server takes no command-line options. It reads two environment variables, wh
 | `SSO_AUDITOR_MASK` | masking on | `off`, `false`, `0` or `no` (any case) turns off people-masking for every tool result. Cookies, tokens, passwords and signature values are still removed. Read the warning in [docs/privacy.md](../../docs/privacy.md#mcp-server-masking-off) first. |
 | `SSO_AUDITOR_ALLOWED_DIRS` | unset | Only read files inside these absolute directories, separated by `:` (macOS/Linux) or `;` (Windows). If any entry is not absolute, every read is refused. |
 
-**File access.** Tools accept only absolute paths. If your app supports MCP roots, the server reads only inside the folders the app shares, and refuses every read until the app has sent that list; if the app does not support roots, any absolute path can be read (narrow it with `SSO_AUDITOR_ALLOWED_DIRS`). Files are limited to 10 MB, HAR files read by `extract_from_har` to 100 MB. Details: [Path rules](../../docs/privacy.md#path-rules).
+**File access.** Tools accept only absolute paths. If your app supports MCP roots, the server reads only inside the folders the app shares, and refuses every read until the app has sent that list (an app that supports roots but shares no folders gets every read refused); if the app does not support roots, any absolute path can be read (narrow it with `SSO_AUDITOR_ALLOWED_DIRS`). Files are limited to 10 MB, HAR files read by `extract_from_har` to 100 MB. Details: [Path rules](../../docs/privacy.md#path-rules).
 
 ## What it provides
 

@@ -80,7 +80,7 @@ With Gemini CLI: `gemini mcp add --scope user sso-auditor node "$PWD/packages/mc
 
 ## Which files it can read
 
-Paths must be absolute. Neither tool's MCP docs say whether it shares MCP roots. If it does, reads are limited to those folders; if not, the server can read any absolute path your user can read. Set `SSO_AUDITOR_ALLOWED_DIRS` to limit it either way. Details: [docs/privacy.md](../privacy.md#path-rules).
+Paths must be absolute. Neither tool's MCP docs say whether it shares MCP roots. If the app supports MCP roots, the server reads only inside the folders the app shares, and refuses every read until it has them; if the app supports roots but shares no folders, every read is refused with "the client shared no folders (MCP roots)". If the app does not support roots, the server can read any absolute path your user account can read. Set `SSO_AUDITOR_ALLOWED_DIRS` to limit it either way. Details: [docs/privacy.md](../privacy.md#path-rules).
 
 ## Verify
 
@@ -95,6 +95,7 @@ Paths must be absolute. Neither tool's MCP docs say whether it shares MCP roots.
 
 - **Before publish, `npx` fails with a 404 from npm:** use From source.
 - **Gemini CLI shows the server as disconnected:** trust the folder (`gemini trust`).
+- **"the client shared no folders (MCP roots)" or "outside the folders the client shared (MCP roots)":** the app supports MCP roots and the file is not inside a folder it shares. Open the file's folder as the workspace or project, or move the file into it.
 - **"only absolute paths are accepted":** give the full path.
 
 ## Sources

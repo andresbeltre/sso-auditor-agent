@@ -71,7 +71,7 @@ On Windows, escape backslashes in JSON: `"C:\\Users\\you\\sso-auditor-agent\\pac
 
 ## Which files it can read
 
-Paths must be absolute. If Claude Desktop shares MCP roots with the server, reads are limited to those folders; otherwise the server can read any absolute path your user account can read. To limit it either way, set `SSO_AUDITOR_ALLOWED_DIRS`. Details: [docs/privacy.md](../privacy.md#path-rules).
+Paths must be absolute. The Claude Desktop docs don't say whether it shares MCP roots. If the app supports MCP roots, the server reads only inside the folders the app shares, and refuses every read until it has them; if the app supports roots but shares no folders, every read is refused with "the client shared no folders (MCP roots)". If the app does not support roots, the server can read any absolute path your user account can read. Set `SSO_AUDITOR_ALLOWED_DIRS` to limit it either way. Details: [docs/privacy.md](../privacy.md#path-rules).
 
 ## Verify
 
@@ -87,6 +87,7 @@ Paths must be absolute. If Claude Desktop shares MCP roots with the server, read
 - **Server not listed:** check the JSON is valid and that you fully quit the app (not just closed the window). Logs: `~/Library/Logs/Claude/mcp.log` and `mcp-server-sso-auditor.log` (macOS), `%APPDATA%\Claude\logs` (Windows).
 - **`ENOENT` with `${APPDATA}` in the path (Windows):** add `"APPDATA": "C:\\Users\\you\\AppData\\Roaming"` to `env` and make sure npm is installed globally (`npm install -g npm`), as the docs advise.
 - **Before publish, `npx` fails with a 404 from npm:** use From source.
+- **"the client shared no folders (MCP roots)" or "outside the folders the client shared (MCP roots)":** the app supports MCP roots and the file is not inside a folder it shares. Open the file's folder as the workspace or project, or move the file into it.
 - **"only absolute paths are accepted":** give the full path.
 - **"Unknown artifact_id":** the server restarted; load the file again by path.
 

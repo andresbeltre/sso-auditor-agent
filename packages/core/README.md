@@ -65,7 +65,7 @@ Environment variables read by core: `SSO_AUDITOR_MASK` (`off`, `false`, `0`, `no
 
 ## Tools
 
-Tools that take an artifact accept exactly one of `artifact_id`, `path` (absolute) or a pasted field. Pasted input works but the result carries a `privacyNote`: the content is already in the conversation.
+Tools that take an artifact accept exactly one of `artifact_id`, `path` (absolute) or a pasted field (`load_artifact` takes only `path`; `extract_from_har` takes `path` or `artifact_id`). Pasted input works but the result carries a `privacyNote`: the content is already in the conversation.
 
 | Tool | Input | What it does |
 |---|---|---|

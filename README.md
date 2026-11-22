@@ -116,7 +116,7 @@ Every flag and environment variable is in [packages/cli/README.md](packages/cli/
 - Cookies, `Authorization` headers, passwords, client secrets, tokens, signature values and SAML session indexes are always removed, even with masking off.
 - Pasted content and screenshots aren't protected: your AI app has already sent them to its provider.
 - The MCP server makes no network calls. The CLI talks only to the Anthropic API. No telemetry.
-- The MCP server reads only inside the folders your app shares (MCP roots), when the app supports them. Both the server and the CLI also honour `SSO_AUDITOR_ALLOWED_DIRS` if you set it. The server refuses files over 10 MB, and HAR files over 100 MB.
+- The MCP server reads only inside the folders your app shares (MCP roots), when the app supports them. Both the server and the CLI also honour `SSO_AUDITOR_ALLOWED_DIRS` if you set it (except for the CLI's `--image` file). The server refuses files over 10 MB, and HAR files over 100 MB.
 
 Exactly what is masked, kept and removed in each mode: [docs/privacy.md](docs/privacy.md).
 
@@ -133,18 +133,22 @@ sso-auditor-agent/
 ├── README.md
 ├── LICENSE                       MIT
 ├── package.json                  private npm workspace root (scripts below)
+├── package-lock.json
 ├── tsconfig.json                 project references: core, cli, mcp
 ├── tsconfig.base.json
 ├── vitest.config.ts
 ├── .env.example                  CLI environment variables
+├── .gitignore
 ├── .claude-plugin/
 │   └── marketplace.json          makes this repo a Claude Code plugin marketplace
 ├── packages/
 │   ├── core/                     @sso-auditor/core (library, no bin)
+│   │   ├── README.md
 │   │   ├── src/
 │   │   │   ├── index.ts          public API
 │   │   │   ├── method.ts         AUDIT_METHOD: CLI system prompt and MCP instructions
 │   │   │   ├── session.ts        AuditSession: artifact store + masker + path policy
+│   │   │   ├── types.ts          shared types (InputType, DiagnosisReport, ...)
 │   │   │   ├── artifacts/        in-memory store, file reading and path rules
 │   │   │   ├── masking/          masker, text patterns, per-shape masking
 │   │   │   ├── parsers/          SAML, metadata, JWT, input type detection
@@ -154,9 +158,11 @@ sso-auditor-agent/
 │   │   │   └── tools/            tool definitions, handlers, registry
 │   │   └── tests/
 │   ├── mcp/                      @sso-auditor/mcp (bin: sso-auditor-mcp)
-│   │   ├── src/                  server.ts (tools, prompts, roots), stdio.ts (bin), prompts.ts, roots.ts
+│   │   ├── README.md
+│   │   ├── src/                  server.ts (tools, prompts, roots), stdio.ts (bin), index.ts, tools.ts, prompts.ts, roots.ts, version.ts
 │   │   └── tests/
 │   └── cli/                      @sso-auditor/cli (bin: sso-auditor)
+│       ├── README.md
 │       ├── src/                  index.ts (commander), cli.ts, agent/ (Claude loop, inputs), output/
 │       └── tests/
 ├── plugins/
