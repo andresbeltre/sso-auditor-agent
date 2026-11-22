@@ -19,7 +19,7 @@ describe("tool registry", () => {
       "parse_idp_metadata", "parse_sp_metadata", "compare_metadata",
       "decode_jwt", "validate_oidc_claims", "lookup_error_code", "generate_diagnosis_report",
       "load_artifact", "check_identity_values",
-      "triage_error", "collect_evidence_instructions",
+      "triage_error", "collect_evidence_instructions", "extract_from_har",
     ]);
     expect(TOOL_NAMES).toEqual(TOOL_DEFINITIONS.map((t) => t.name));
   });
@@ -37,5 +37,6 @@ describe("tool registry", () => {
     expect(AUDIT_METHOD).toContain("## ANALYSIS METHODOLOGY");
     expect(AUDIT_METHOD).toContain("triage_error");
     expect(AUDIT_METHOD).toContain("collect_evidence_instructions");
+    expect(AUDIT_METHOD).toContain("extract_from_har");
   });
 });
