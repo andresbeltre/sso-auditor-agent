@@ -4,12 +4,8 @@ config({ override: true }); // override shell-level empty vars with .env values
 
 import { Command } from "commander";
 import chalk from "chalk";
-import Anthropic from "@anthropic-ai/sdk";
-import { readFileSync } from "fs";
-import { detectInputType } from "@sso-auditor/core";
-import { runAgent } from "./agent/agent.js";
-import { formatReport, formatJson, printProgress, clearProgress } from "./output/formatter.js";
-import type { AgentInput } from "./agent/types.js";
+import { runAudit, type AuditOptions } from "./cli.js";
+import { printProgress, clearProgress } from "./output/formatter.js";
 
 const program = new Command();
 
@@ -20,23 +16,22 @@ program
 
 program
   .command("audit")
-  .description("Audit an SSO artifact (SAML assertion, JWT, metadata, error code)")
-  .option("-i, --input <file>",    "Path to file containing the artifact")
-  .option("-t, --text <text>",     "Artifact as a raw string")
+  .description(
+    "Audit an SSO artifact (SAML assertion, JWT, metadata, error code, HAR capture or error screenshot). " +
+      "Files are read locally; Claude sees only artifact ids and masked summaries (a --image screenshot is sent as-is), " +
+      "and the report printed here shows real values."
+  )
+  .option("-i, --input <file>",    "Path to the artifact file (read locally, never sent to Claude)")
+  .option("-t, --text <text>",     "Artifact as a raw string (kept locally like a file)")
   .option("--idp-metadata <file>", "Path to IdP metadata XML (improves diagnosis)")
   .option("--sp-metadata <file>",  "Path to SP metadata XML (improves diagnosis)")
+  .option("--har <file>",          "Path to a browser HAR capture; only the sign-in parts are extracted, locally")
+  .option("--image <file>",        "Screenshot of the error (PNG, JPEG, GIF or WebP, max 3.75 MB); sent to Claude unmasked")
   .option("--issuer <url>",        "Expected OIDC issuer URL (optional)")
   .option("--audience <value>",    "Expected OIDC audience (optional)")
+  .option("--no-mask",             "Send personal values to Claude unmasked (masking is on by default)")
   .option("--json",                "Output raw JSON report instead of formatted text")
-  .action(async (options: {
-    input?: string;
-    text?: string;
-    idpMetadata?: string;
-    spMetadata?: string;
-    issuer?: string;
-    audience?: string;
-    json?: boolean;
-  }) => {
+  .action(async (options: AuditOptions) => {
     // ── API key check ────────────────────────────────────────────────────
     if (!process.env["ANTHROPIC_API_KEY"]) {
       console.error(chalk.red("Error: ANTHROPIC_API_KEY is not set."));
@@ -44,57 +39,26 @@ program
       process.exit(1);
     }
 
-    // ── Read main artifact ────────────────────────────────────────────────
-    let raw: string;
-    try {
-      raw = options.input
-        ? readFileSync(options.input, "utf-8").trim()
-        : (options.text?.trim() ?? "");
-    } catch (err) {
-      console.error(chalk.red(`Error reading input file: ${String(err)}`));
-      process.exit(1);
-    }
-
-    if (!raw) {
-      console.error(chalk.red("Error: provide --input <file> or --text <artifact>"));
-      process.exit(1);
-    }
-
-    // ── Read supplementary files ──────────────────────────────────────────
-    const supplementary: AgentInput["supplementary"] = {};
-    if (options.idpMetadata) {
-      try {
-        supplementary.idpMetadata = readFileSync(options.idpMetadata, "utf-8").trim();
-      } catch {
-        console.error(chalk.yellow(`Warning: could not read IdP metadata file: ${options.idpMetadata}`));
-      }
-    }
-    if (options.spMetadata) {
-      try {
-        supplementary.spMetadata = readFileSync(options.spMetadata, "utf-8").trim();
-      } catch {
-        console.error(chalk.yellow(`Warning: could not read SP metadata file: ${options.spMetadata}`));
-      }
-    }
-    if (options.issuer)   supplementary.expectedIssuer   = options.issuer;
-    if (options.audience) supplementary.expectedAudience = options.audience;
-
-    // ── Build agent input ─────────────────────────────────────────────────
-    const detectedType = detectInputType(raw);
-    const agentInput: AgentInput = {
-      raw,
-      type: detectedType,
-      ...(Object.keys(supplementary).length ? { supplementary } : {}),
-    };
-
-    // ── Run agent with live progress ──────────────────────────────────────
-    console.log(chalk.cyan("\n  SSO Auditor Agent"));
-    console.log(chalk.dim(`  Detected: ${detectedType.replace(/_/g, " ")}`));
-    console.log("");
-
-    let state;
-    try {
-      state = await runAgent(agentInput, {
+    const code = await runAudit(options, {
+      out: (s) => {
+        clearProgress();
+        console.log("");
+        console.log(s);
+      },
+      err: (s) => {
+        clearProgress();
+        console.error(s);
+      },
+      onPrepared: (input) => {
+        if (options.json) return; // keep stdout pure JSON
+        console.log(chalk.cyan("\n  SSO Auditor Agent"));
+        for (const a of input.artifacts) console.log(chalk.dim(`  Detected: ${a.type.replace(/_/g, " ")}`));
+        if (input.har.length > 0) console.log(chalk.dim("  HAR capture: sign-in parts extracted locally"));
+        if (input.image) console.log(chalk.dim("  Screenshot attached"));
+        if (!input.session.maskingEnabled) console.log(chalk.dim("  Masking: off"));
+        console.log("");
+      },
+      progress: options.json ? {} : {
         onIteration: (n) => {
           if (n === 1) printProgress("Reasoning about artifact...");
         },
@@ -108,38 +72,9 @@ program
             console.log(`  ${icon} ${chalk.dim(name)}`);
           }
         },
-      });
-    } catch (err: unknown) {
-      clearProgress();
-      const message = err instanceof Error ? err.message : String(err);
-      if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-        console.error(chalk.red("\n  Error: API authentication failed. Check your ANTHROPIC_API_KEY.\n"));
-      } else if (err instanceof Anthropic.BadRequestError && message.includes("credit balance")) {
-        console.error(chalk.red("\n  Error: Anthropic API credit balance is empty."));
-        console.error(chalk.dim("  Add credits at https://console.anthropic.com → Plans & Billing\n"));
-      } else if (err instanceof Anthropic.NotFoundError) {
-        console.error(chalk.red(`\n  Error: model not found. Check ANTHROPIC_MODEL (${process.env["ANTHROPIC_MODEL"] ?? "default"}).\n`));
-      } else if (err instanceof Anthropic.RateLimitError) {
-        console.error(chalk.red("\n  Error: rate limited by the Anthropic API. Wait a moment and retry.\n"));
-      } else if (err instanceof Anthropic.APIConnectionError) {
-        console.error(chalk.red("\n  Error: could not reach the Anthropic API. Check your network connection.\n"));
-      } else if (err instanceof Anthropic.APIError) {
-        console.error(chalk.red(`\n  API error ${err.status ?? ""}: ${message}\n`));
-      } else {
-        console.error(chalk.red(`\n  Agent error: ${message}\n`));
-      }
-      process.exit(1);
-    }
-
-    clearProgress();
-    console.log("");
-
-    // ── Output ────────────────────────────────────────────────────────────
-    if (options.json) {
-      console.log(formatJson(state.report!));
-    } else {
-      console.log(formatReport(state.report!, state.iterations));
-    }
+      },
+    });
+    if (code !== 0) process.exit(code);
   });
 
 program.parseAsync(process.argv).catch((err) => {

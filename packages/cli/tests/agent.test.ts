@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import Anthropic from "@anthropic-ai/sdk";
-import { AUDIT_METHOD } from "@sso-auditor/core";
+import { AUDIT_METHOD, createSession } from "@sso-auditor/core";
 import { runAgent, type AgentClient } from "../src/agent/agent.js";
+import { prepareInputs } from "../src/agent/inputs.js";
+
+const prep = (text: string) => prepareInputs(createSession({ allowedRoots: null, env: {} }), { text });
 
 type Params = Parameters<AgentClient["beta"]["messages"]["stream"]>[0];
 
@@ -36,7 +39,7 @@ describe("runAgent", () => {
       { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t2", name: "generate_diagnosis_report",
           input: { summary: "User not assigned.", protocol: "saml", issues: [] } }] },
     ] as Partial<Anthropic.Beta.BetaMessage>[]);
-    const state = await runAgent({ raw: "AADSTS50105", type: "error_code" }, {}, client);
+    const state = await runAgent(await prep("AADSTS50105"), {}, client);
     expect(state.report?.summary).toBe("User not assigned.");
     expect(state.report?.toolCallsUsed).toEqual(["lookup_error_code", "generate_diagnosis_report"]);
     const p = client.calls[0]!;
@@ -55,7 +58,7 @@ describe("runAgent", () => {
     const client = fakeClient([
       { stop_reason: "refusal", content: [], stop_details: { type: "refusal", category: "cyber", explanation: "" } },
     ] as unknown as Partial<Anthropic.Beta.BetaMessage>[]);
-    const state = await runAgent({ raw: "x", type: "unknown" }, {}, client);
+    const state = await runAgent(await prep("x"), {}, client);
     expect(state.iterations).toBe(1);
     expect(state.report?.summary).toContain("declined");
     expect(state.report?.summary).toContain("cyber");
@@ -65,7 +68,7 @@ describe("runAgent", () => {
     const client = fakeClient([
       { stop_reason: "max_tokens", content: [{ type: "tool_use", id: "t1", name: "lookup_error_code", input: { code: "AADSTS50105" } }] },
     ] as Partial<Anthropic.Beta.BetaMessage>[]);
-    const state = await runAgent({ raw: "AADSTS50105", type: "error_code" }, {}, client);
+    const state = await runAgent(await prep("AADSTS50105"), {}, client);
     expect(state.toolCalls).toHaveLength(0);
   });
 
@@ -73,7 +76,7 @@ describe("runAgent", () => {
     const client = fakeClient([
       { stop_reason: "model_context_window_exceeded", content: [{ type: "tool_use", id: "t1", name: "lookup_error_code", input: { code: "AADSTS50105" } }] },
     ] as Partial<Anthropic.Beta.BetaMessage>[]);
-    const state = await runAgent({ raw: "AADSTS50105", type: "error_code" }, {}, client);
+    const state = await runAgent(await prep("AADSTS50105"), {}, client);
     expect(state.toolCalls).toHaveLength(0);
     expect(client.calls).toHaveLength(1);
   });
@@ -81,7 +84,7 @@ describe("runAgent", () => {
   it("says the output was cut off when no report was produced after a cut-off stop", async () => {
     for (const stop_reason of ["max_tokens", "model_context_window_exceeded"] as const) {
       const client = fakeClient([{ stop_reason, content: [] }] as Partial<Anthropic.Beta.BetaMessage>[]);
-      const state = await runAgent({ raw: "AADSTS50105", type: "error_code" }, {}, client);
+      const state = await runAgent(await prep("AADSTS50105"), {}, client);
       expect(state.report?.summary).toContain("cut off before a report was produced");
       expect(state.report?.summary).not.toContain("completed analysis");
     }
@@ -89,7 +92,7 @@ describe("runAgent", () => {
 
   it("keeps the generic summary when the agent ends normally without a report", async () => {
     const client = fakeClient([{ stop_reason: "end_turn", content: [{ type: "text", text: "done" }] }] as Partial<Anthropic.Beta.BetaMessage>[]);
-    const state = await runAgent({ raw: "AADSTS50105", type: "error_code" }, {}, client);
+    const state = await runAgent(await prep("AADSTS50105"), {}, client);
     expect(state.report?.summary).toContain("completed analysis");
   });
 
@@ -106,7 +109,7 @@ describe("runAgent", () => {
       { stop_reason: "tool_use", content },
       { stop_reason: "end_turn", content: [] },
     ] as unknown as Partial<Anthropic.Beta.BetaMessage>[]);
-    const state = await runAgent({ raw: "AADSTS50105", type: "error_code" }, {}, client);
+    const state = await runAgent(await prep("AADSTS50105"), {}, client);
 
     expect(state.toolCalls.map((c) => c.input)).toEqual([{ code: "AADSTS50105" }]);
     const sent = client.calls[1]!.messages;
@@ -124,7 +127,7 @@ describe("runAgent", () => {
       { stop_reason: "tool_use", content },
       { stop_reason: "end_turn", content: [] },
     ] as unknown as Partial<Anthropic.Beta.BetaMessage>[]);
-    await runAgent({ raw: "AADSTS50105", type: "error_code" }, {}, client);
+    await runAgent(await prep("AADSTS50105"), {}, client);
     expect(client.calls[1]!.messages[1]).toEqual({ role: "assistant", content });
   });
 
@@ -134,7 +137,7 @@ describe("runAgent", () => {
       { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t2", name: "generate_diagnosis_report",
           input: { summary: "User not assigned.", protocol: "saml", issues: [] } }] },
     ] as (Partial<Anthropic.Beta.BetaMessage> | Error)[]);
-    const state = await runAgent({ raw: "AADSTS50105", type: "error_code" }, {}, client);
+    const state = await runAgent(await prep("AADSTS50105"), {}, client);
     expect(state.report?.summary).toBe("User not assigned.");
     expect(state.iterations).toBe(1);
     expect(client.calls).toHaveLength(2);
@@ -143,7 +146,7 @@ describe("runAgent", () => {
   it("rethrows if the tool-JSON parse failure happens twice in a row", async () => {
     const err = () => new Anthropic.AnthropicError("Unable to parse tool parameter JSON from model.");
     const client = fakeClient([err(), err(), { stop_reason: "end_turn", content: [] }] as (Partial<Anthropic.Beta.BetaMessage> | Error)[]);
-    await expect(runAgent({ raw: "x", type: "error_code" }, {}, client)).rejects.toThrow("Unable to parse tool parameter JSON");
+    await expect(runAgent(await prep("x"), {}, client)).rejects.toThrow("Unable to parse tool parameter JSON");
     expect(client.calls).toHaveLength(2);
   });
 
@@ -152,7 +155,7 @@ describe("runAgent", () => {
       new Anthropic.APIError(500, undefined, "server exploded", undefined),
       { stop_reason: "end_turn", content: [] },
     ] as (Partial<Anthropic.Beta.BetaMessage> | Error)[]);
-    await expect(runAgent({ raw: "x", type: "error_code" }, {}, client)).rejects.toThrow("server exploded");
+    await expect(runAgent(await prep("x"), {}, client)).rejects.toThrow("server exploded");
     expect(client.calls).toHaveLength(1);
   });
 });
@@ -176,8 +179,8 @@ describe("ANTHROPIC_EFFORT", () => {
       { stop_reason: "end_turn", content: [] },
       { stop_reason: "end_turn", content: [] },
     ] as Partial<Anthropic.Beta.BetaMessage>[]);
-    await mod.runAgent({ raw: "x", type: "error_code" }, {}, client);
-    await mod.runAgent({ raw: "x", type: "error_code" }, {}, client);
+    await mod.runAgent(await prep("x"), {}, client);
+    await mod.runAgent(await prep("x"), {}, client);
     expect(client.calls[0]!.output_config).toEqual({ effort: "medium" });
     expect(warn).toHaveBeenCalledTimes(1);
   });

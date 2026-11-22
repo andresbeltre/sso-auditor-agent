@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { detectInputType, TOOL_DEFINITIONS, executeTool, AUDIT_METHOD } from "@sso-auditor/core";
+import { TOOL_DEFINITIONS, executeTool, AUDIT_METHOD } from "@sso-auditor/core";
 import type { DiagnosisReport } from "@sso-auditor/core";
 import { contentForResend } from "./fallback.js";
+import { buildUserContent } from "./inputs.js";
 import { toAnthropicTools } from "./tools.js";
 import type { AgentInput, AgentState, ToolCall } from "./types.js";
 
@@ -53,43 +54,6 @@ export interface AgentClient {
   };
 }
 
-// ── Input builder ─────────────────────────────────────────────────────────────
-
-function buildUserMessage(input: AgentInput): string {
-  const TYPE_LABELS: Record<string, string> = {
-    saml_assertion_b64: "Base64-encoded SAML assertion/response (HTTP-POST binding)",
-    saml_response_xml:  "SAML Response or Assertion XML",
-    idp_metadata_xml:   "IdP SAML Metadata XML",
-    sp_metadata_xml:    "SP SAML Metadata XML",
-    jwt_token:          "JWT token (OIDC access or ID token)",
-    error_code:         "SSO error code",
-    unknown:            "Unknown SSO artifact",
-  };
-
-  const lines: string[] = [
-    "Please audit the following SSO artifact:",
-    "",
-    `Type detected: ${TYPE_LABELS[input.type] ?? input.type}`,
-    "---BEGIN ARTIFACT---",
-    input.raw,
-    "---END ARTIFACT---",
-  ];
-
-  const s = input.supplementary;
-  if (s) {
-    if (s.idpMetadata) {
-      lines.push("", "IdP Metadata XML:", "---BEGIN IDP METADATA---", s.idpMetadata, "---END IDP METADATA---");
-    }
-    if (s.spMetadata) {
-      lines.push("", "SP Metadata XML:", "---BEGIN SP METADATA---", s.spMetadata, "---END SP METADATA---");
-    }
-    if (s.expectedIssuer)   lines.push("", `Expected OIDC Issuer: ${s.expectedIssuer}`);
-    if (s.expectedAudience) lines.push("", `Expected OIDC Audience: ${s.expectedAudience}`);
-  }
-
-  return lines.join("\n");
-}
-
 // ── Main agent loop ───────────────────────────────────────────────────────────
 
 export async function runAgent(
@@ -97,13 +61,10 @@ export async function runAgent(
   callbacks: AgentCallbacks = {},
   client: AgentClient = new Anthropic()
 ): Promise<AgentState> {
-  // Auto-detect type if not set
-  if (input.type === "unknown") {
-    input.type = detectInputType(input.raw);
-  }
+  const { session } = input;
 
   const state: AgentState = {
-    messages: [{ role: "user", content: buildUserMessage(input) }],
+    messages: [{ role: "user", content: buildUserContent(input) }],
     toolCalls: [],
     iterations: 0,
     report: null,
@@ -192,8 +153,9 @@ export async function runAgent(
       toolUseBlocks.map(async (block) => {
         callbacks.onToolCall?.(block.name);
 
-        // executeTool validates the input against the tool's schema first
-        const result = await executeTool(block.name, block.input);
+        // executeTool validates the input against the tool's schema first, runs
+        // on this run's session (artifact ids resolve there) and masks results.
+        const result = await executeTool(block.name, block.input, { session });
 
         callbacks.onToolResult?.(block.name, result.success);
 
