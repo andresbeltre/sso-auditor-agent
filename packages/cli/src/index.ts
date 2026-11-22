@@ -18,7 +18,8 @@ program
   .command("audit")
   .description(
     "Audit an SSO artifact (SAML assertion, JWT, metadata, error code, HAR capture or error screenshot). " +
-      "Files are read locally; Claude sees only artifact ids and masked summaries, and the report printed here shows real values."
+      "Files are read locally; Claude sees only artifact ids and masked summaries (a --image screenshot is sent as-is), " +
+      "and the report printed here shows real values."
   )
   .option("-i, --input <file>",    "Path to the artifact file (read locally, never sent to Claude)")
   .option("-t, --text <text>",     "Artifact as a raw string (kept locally like a file)")
@@ -49,6 +50,7 @@ program
         console.error(s);
       },
       onPrepared: (input) => {
+        if (options.json) return; // keep stdout pure JSON
         console.log(chalk.cyan("\n  SSO Auditor Agent"));
         for (const a of input.artifacts) console.log(chalk.dim(`  Detected: ${a.type.replace(/_/g, " ")}`));
         if (input.har.length > 0) console.log(chalk.dim("  HAR capture: sign-in parts extracted locally"));
@@ -56,7 +58,7 @@ program
         if (!input.session.maskingEnabled) console.log(chalk.dim("  Masking: off"));
         console.log("");
       },
-      progress: {
+      progress: options.json ? {} : {
         onIteration: (n) => {
           if (n === 1) printProgress("Reasoning about artifact...");
         },

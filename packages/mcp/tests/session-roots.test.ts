@@ -107,6 +107,21 @@ describe("mcp roots", () => {
     expect(a.text).toContain("outside the folders");
   });
 
+  it("the latest roots/list reply wins even when an earlier one arrives last", async () => {
+    const pending: Array<(r: { roots: { uri: string }[] }) => void> = [];
+    const client = rootsClient(() => new Promise((resolve) => pending.push(resolve)));
+    await connect(client);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    await client.sendRootsListChanged();
+    await vi.waitFor(() => expect(pending).toHaveLength(2));
+    pending[1]!({ roots: [{ uri: pathToFileURL(join(base, "b")).href }] });
+    await vi.waitFor(async () => expect((await load(client, fileB)).isError).toBe(false));
+    pending[0]!({ roots: [{ uri: pathToFileURL(join(base, "a")).href }] }); // stale
+    await new Promise((r) => setTimeout(r, 20));
+    expect((await load(client, fileB)).isError).toBe(false);
+    expect((await load(client, fileA)).text).toContain("outside the folders");
+  });
+
   it("refuses reads until roots arrive", async () => {
     const client = rootsClient(() => new Promise(() => {}));
     await connect(client);

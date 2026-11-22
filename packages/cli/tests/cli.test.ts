@@ -117,7 +117,7 @@ describe("runAudit privacy", () => {
       toolUse("t1", "generate_diagnosis_report", { summary: "Not assigned.", protocol: "saml", issues: [] }),
     ]);
     expect(r.code).toBe(0);
-    expect(r.sent).toContain("AADSTS50105");
+    expect(JSON.stringify(r.client.calls[0]!.messages)).toContain("AADSTS50105");
     assertNoSecrets(r.sent);
   });
 
@@ -179,6 +179,18 @@ describe("runAudit privacy", () => {
     expect(r.sent).toMatch(/art_[0-9a-f]{8}/);
     assertNoSecrets(r.sent, HAR_PERSONAL);
     expect(r.sent).not.toContain(FIXTURES);
+  });
+
+  it("sends --issuer/--audience as given and warns when -i and --text are both set", async () => {
+    const r = await run(
+      { ...files, text: "AADSTS50105", issuer: "https://idp.example.com", audience: "api://app-123" },
+      [toolUse("t1", "generate_diagnosis_report", { summary: "ok", protocol: "oidc", issues: [] })],
+    );
+    expect(r.code).toBe(0);
+    expect(r.sent).toContain("Expected OIDC Issuer: https://idp.example.com");
+    expect(r.sent).toContain("Expected OIDC Audience: api://app-123");
+    expect(r.err).toContain("ignoring --text");
+    expect(JSON.stringify(r.client.calls[0]!.messages)).not.toContain("AADSTS50105"); // --text was ignored
   });
 
   it("missing input or unreadable -i exits 1 and sends nothing", async () => {

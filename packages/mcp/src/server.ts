@@ -29,6 +29,7 @@ export function createServer(options: ServerOptions = {}): Server {
   // arrives (fail closed); a client without roots support keeps null (no
   // roots restriction). The latest roots/list response wins.
   let rootsRequest = 0;
+  let rootsStarted = false;
   const refreshRoots = async (): Promise<void> => {
     const seq = ++rootsRequest;
     try {
@@ -42,22 +43,28 @@ export function createServer(options: ServerOptions = {}): Server {
       );
     }
   };
-  server.oninitialized = () => {
-    if (!server.getClientCapabilities()?.roots) return;
+  const startRoots = (): void => {
+    if (rootsStarted || !server.getClientCapabilities()?.roots) return;
+    rootsStarted = true;
     session.setAllowedRoots([]);
     void refreshRoots();
   };
+  server.oninitialized = startRoots;
   server.setNotificationHandler(RootsListChangedNotificationSchema, async () => {
-    if (server.getClientCapabilities()?.roots) void refreshRoots();
+    if (!rootsStarted) startRoots();
+    else void refreshRoots();
   });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: TOOL_DEFINITIONS.map(toMcpTool),
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async (request) =>
-    toCallToolResult(await executeTool(request.params.name, request.params.arguments ?? {}, { session })),
-  );
+  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    // A client that calls tools before sending notifications/initialized still
+    // gets the roots restriction.
+    startRoots();
+    return toCallToolResult(await executeTool(request.params.name, request.params.arguments ?? {}, { session }));
+  });
 
   server.setRequestHandler(ListPromptsRequestSchema, async () => ({
     prompts: PROMPTS.map((p) => ({

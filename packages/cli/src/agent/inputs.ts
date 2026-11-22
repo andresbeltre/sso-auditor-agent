@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import path from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
 import {
@@ -101,6 +101,21 @@ async function runHar(session: AuditSession, input: { path: string } | { artifac
   return withoutPath(r.data);
 }
 
+/** True when the file starts like a HAR document (`{"log":`), so HAR size limits apply. */
+function startsLikeHar(abs: string): boolean {
+  let fd: number | undefined;
+  try {
+    fd = openSync(abs, "r");
+    const buf = Buffer.alloc(256);
+    const n = readSync(fd, buf, 0, buf.length, 0);
+    return /^\uFEFF?\s*\{\s*"log"\s*:/.test(buf.subarray(0, n).toString("utf-8"));
+  } catch {
+    return false; // load_artifact reports the real problem
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
 /** Load one file into the store. Returns undefined when the file was a HAR (pushed to `har`). */
 async function loadFile(
   session: AuditSession,
@@ -109,7 +124,7 @@ async function loadFile(
   har: unknown[],
 ): Promise<PreparedArtifact | undefined> {
   const abs = path.resolve(file);
-  if (role === "main" && abs.toLowerCase().endsWith(".har")) {
+  if (role === "main" && (abs.toLowerCase().endsWith(".har") || startsLikeHar(abs))) {
     har.push(await runHar(session, { path: abs }));
     return undefined;
   }
@@ -195,6 +210,7 @@ export async function prepareInputs(session: AuditSession, opts: InputOptions): 
   }
 
   if (opts.input) {
+    if (text) prepared.warnings.push("Both --input and --text were given; using --input and ignoring --text.");
     const a = await loadFile(session, opts.input, "main", prepared.har);
     if (a) prepared.artifacts.push(a);
   } else if (text) {
@@ -218,8 +234,10 @@ export async function prepareInputs(session: AuditSession, opts: InputOptions): 
   if (opts.har) prepared.har.push(await runHar(session, { path: path.resolve(opts.har) }));
   if (opts.image) prepared.image = readImage(opts.image);
 
-  if (opts.issuer) prepared.expectedIssuer = session.masker.text(opts.issuer);
-  if (opts.audience) prepared.expectedAudience = session.masker.text(opts.audience);
+  // Issuer and audience values are a kept class (spec "Masking"), and tools compare
+  // them with raw claims, so they are sent as given.
+  if (opts.issuer) prepared.expectedIssuer = opts.issuer;
+  if (opts.audience) prepared.expectedAudience = opts.audience;
   return prepared;
 }
 

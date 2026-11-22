@@ -30,7 +30,10 @@
 5. **Image limits:** media type from magic bytes (png, jpeg, gif, webp); anything else refused. Size: the base64 payload must be ≤ 5 MB (API per-image limit), i.e. file ≤ 3,932,160 bytes. Image block goes before the text block.
 6. **Fallback allow-list:** before the final `fallback` block keep only `text`, earlier `fallback` blocks, and server-tool pairs (`server_tool_use` whose `id` matches the `tool_use_id` of a `*_tool_result` block before the boundary, and that result block). Everything else (thinking, redacted_thinking, tool_use, unpaired server blocks, `mcp_tool_use`/`mcp_tool_result`, unknown types) is dropped. After the boundary: unchanged.
 7. **Local pre-run steps** (`load_artifact`, `extract_from_har`) are not recorded in `state.toolCalls`; "Tools used" lists the model's calls.
-8. **MCP roots:** listRoots failure keeps `[]` (fail closed) and logs one stderr line; responses are sequenced so the latest request wins.
+8. **MCP roots:** listRoots failure keeps `[]` (fail closed) and logs one stderr line; responses are sequenced so the latest request wins. Roots start on `initialized`, or on the first tool call / `list_changed` if a client skips that notification.
+9. **(Fix wave)** `--issuer` / `--audience` are sent as given: the spec keeps issuer/audience values, and masking them would break `validate_oidc_claims` comparisons against raw claims.
+10. **(Fix wave)** The CLI honours `SSO_AUDITOR_ALLOWED_DIRS` (spec "Path rules": it "restricts further"); only `SSO_AUDITOR_MASK` is ignored by the CLI.
+11. **(Fix wave)** `-i` files that start with `{"log":` take the HAR route (100 MB limit) even without a `.har` extension; `-i` with `--text` warns that `--text` is ignored; under `--json` the banner and progress lines are suppressed so stdout is pure JSON.
 
 ## Review Focus
 
