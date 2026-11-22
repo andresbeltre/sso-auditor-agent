@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 // Spawns an MCP stdio server and does a raw JSON-RPC round trip (no SDK, no
-// network). Usage: mcp-roundtrip.mjs <bin-path> <expected-tool-count>
+// network). Usage: mcp-roundtrip.mjs <bin-path or .js file> [expected-tool-count]
+// Without a count, the count of the repo's built core (packages/core/dist) is expected.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
 const [bin, expectedArg] = process.argv.slice(2);
-const expected = Number(expectedArg);
+const expected =
+  expectedArg !== undefined
+    ? Number(expectedArg)
+    : (await import(new URL("../packages/core/dist/index.js", import.meta.url).href)).TOOL_DEFINITIONS.length;
 if (!bin || !Number.isInteger(expected) || expected < 1) {
-  console.error("usage: mcp-roundtrip.mjs <bin-path> <expected-tool-count>");
+  console.error("usage: mcp-roundtrip.mjs <bin-path or .js file> [expected-tool-count]");
   process.exit(2);
 }
 
-const child = spawn(bin, [], { stdio: ["pipe", "pipe", "pipe"] });
+// A .js path (e.g. packages/mcp/dist/stdio.js from a source build, not executable) runs under node.
+const [cmd, cmdArgs] = bin.endsWith(".js") ? [process.execPath, [bin]] : [bin, []];
+const child = spawn(cmd, cmdArgs, { stdio: ["pipe", "pipe", "pipe"] });
 let stderrBuf = "";
 let done = false;
 const replies = new Map();

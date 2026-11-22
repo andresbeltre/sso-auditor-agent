@@ -1,46 +1,121 @@
 # @sso-auditor/mcp
 
-An MCP (Model Context Protocol) server that gives an AI app the SSO/SAML/OIDC diagnostic tools from `@sso-auditor/core`. It speaks stdio.
+`sso-auditor-mcp`: a local [MCP](https://modelcontextprotocol.io) server that gives your AI app the SSO diagnosis tools from [`@sso-auditor/core`](../core/README.md). Your app's model does the reasoning, on your existing subscription; the server reads files, runs the checks and masks the results on your machine. It speaks stdio and makes no network calls.
+
+> **Status: pre-release.** `@sso-auditor/mcp` is not published to npm yet, so `npx -y @sso-auditor/mcp` doesn't work yet. Until it is, run the server [from source](#from-source).
+
+## Install
+
+Requires Node.js 20 or later.
+
+After the package is published, every app runs the same command:
 
 ```
 npx -y @sso-auditor/mcp
 ```
 
-> Not yet published to npm. The package must be published before `npx` works. Until then, build from source (`npm install && npm run build`) and point your app at `node <repo>/packages/mcp/dist/stdio.js`.
-
-## Install
-
-**Claude Code**
-
-```
-claude mcp add sso-auditor -- npx -y @sso-auditor/mcp
-```
-
-Or use the plugin, which also adds the `sso-audit` skill:
-
-```
-/plugin marketplace add andresbeltre/sso-auditor-agent
-/plugin install sso-auditor@sso-auditor
-```
-
-**Other apps** that use the `mcpServers` config shape (Claude Desktop, Cursor and similar):
+The config for a stdio server in most apps (`mcpServers` shape):
 
 ```json
-{ "mcpServers": { "sso-auditor": { "command": "npx", "args": ["-y", "@sso-auditor/mcp"] } } }
+{
+  "mcpServers": {
+    "sso-auditor": {
+      "command": "npx",
+      "args": ["-y", "@sso-auditor/mcp"]
+    }
+  }
+}
 ```
 
-Per-app install pages will come in `docs/install` later. No app other than the ones above is claimed as tested.
+Exact steps per app, each with a verification step:
+
+| App | Page | Status |
+|---|---|---|
+| Claude Code (also as a plugin) | [docs/install/claude-code.md](../../docs/install/claude-code.md) | Tested: pending maintainer verification |
+| Claude Desktop | [docs/install/claude-desktop.md](../../docs/install/claude-desktop.md) | Tested: pending maintainer verification |
+| OpenAI Codex (CLI, IDE extension, app) | [docs/install/codex.md](../../docs/install/codex.md) | Untested, written from the official docs |
+| Gemini CLI / Antigravity CLI | [docs/install/gemini-cli.md](../../docs/install/gemini-cli.md) | Untested, written from the official docs |
+| Cursor | [docs/install/cursor.md](../../docs/install/cursor.md) | Untested, written from the official docs |
+| VS Code + GitHub Copilot | [docs/install/vscode-copilot.md](../../docs/install/vscode-copilot.md) | Untested, written from the official docs |
+
+### From source
+
+```bash
+git clone https://github.com/andresbeltre/sso-auditor-agent.git
+cd sso-auditor-agent
+npm install
+npm run build
+```
+
+Then point your app at Node and the built entry point, using absolute paths:
+
+```json
+{
+  "mcpServers": {
+    "sso-auditor": {
+      "command": "node",
+      "args": ["/absolute/path/to/sso-auditor-agent/packages/mcp/dist/stdio.js"]
+    }
+  }
+}
+```
+
+Run `npm run build` again after pulling changes. To check that the server starts and answers without any app, run this from the repo root:
+
+```bash
+npm run check:mcp
+```
+
+It builds, starts `node packages/mcp/dist/stdio.js`, completes the MCP handshake, lists the tools, calls one, and prints `MCP ROUNDTRIP OK (<n> tools)`. It exits non-zero on failure.
+
+## Configure
+
+The server takes no command-line options. It reads two environment variables, which you set in your app's server config (`env`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SSO_AUDITOR_MASK` | masking on | `off`, `false`, `0` or `no` (any case) turns off people-masking for every tool result. Cookies, tokens, passwords and signature values are still removed. Read the warning in [docs/privacy.md](../../docs/privacy.md#mcp-server-masking-off) first. |
+| `SSO_AUDITOR_ALLOWED_DIRS` | unset | Only read files inside these absolute directories, separated by `:` (macOS/Linux) or `;` (Windows). If any entry is not absolute, every read is refused. |
+
+**File access.** Tools accept only absolute paths. If your app supports MCP roots, the server reads only inside the folders the app shares, and refuses every read until the app has sent that list (an app that supports roots but shares no folders gets every read refused); if the app does not support roots, any absolute path can be read (narrow it with `SSO_AUDITOR_ALLOWED_DIRS`). Files are limited to 10 MB, HAR files read by `extract_from_har` to 100 MB. Details: [Path rules](../../docs/privacy.md#path-rules).
 
 ## What it provides
 
-- **Tools:** all the diagnostic tools from `@sso-auditor/core` (10 today), for example `lookup_error_code`.
-- **Prompts:** `triage_screenshot`, `audit_files`, `next_evidence`.
-- **Instructions:** the core audit method is sent to the client as the server `instructions`.
+- **Tools:** every tool in `@sso-auditor/core`'s `TOOL_DEFINITIONS`, with the same names, descriptions and JSON Schemas. Tools added to core appear without changes here. Today these are: `load_artifact`, `extract_from_har`, `decode_saml_assertion`, `parse_saml_response`, `validate_saml_conditions`, `parse_idp_metadata`, `parse_sp_metadata`, `compare_metadata`, `check_identity_values`, `decode_jwt`, `validate_oidc_claims`, `lookup_error_code`, `triage_error`, `collect_evidence_instructions`, `generate_diagnosis_report`. See [`@sso-auditor/core`](../core/README.md#tools) for what each does.
+- **Instructions:** core's audit method (`AUDIT_METHOD`) is sent as the server's `instructions`, so apps that use them know the workflow: triage from a screenshot first, ask for one piece of evidence at a time, load files by path.
+- **Prompts** (for apps that show MCP prompts, often as slash commands):
 
-## Data
+| Prompt | Arguments | What it does |
+|---|---|---|
+| `triage_screenshot` | `details` (optional) | Read an SSO error screenshot, find the likely cause and which side fixes it, give fix steps. |
+| `audit_files` | `paths` (required: absolute paths, comma- or newline-separated), `context` (optional) | Load the files by path and audit them. |
+| `next_evidence` | `situation` (optional), `idp` (optional) | Name the single most useful next artifact to collect and how to capture it. |
 
-The server runs locally over stdio and makes no network calls. Tool results are returned to your AI app. Masking and path loading arrive in a later release, so today any content you paste reaches your AI provider.
+Tool results are one text block holding the result as JSON. A failed call (bad input, unknown tool, file refused) is returned as a tool result with `isError: true` and the error text, never as a protocol error.
+
+**Sessions.** One server process holds one session: the artifact store and the masking salt. `artifact_id` values work until the app restarts the server; after that, the tool error tells the AI to load the file again by path.
+
+## What leaves your machine
+
+The server itself sends nothing anywhere. Its tool results go to your AI app, which sends them to its model provider along with the rest of the conversation. With files given by path, the provider sees artifact ids, detected types, the paths you gave, and masked results, not the raw content. Anything pasted into the chat, and every screenshot, has already been sent by the app. Full details: [docs/privacy.md](../../docs/privacy.md).
+
+## Use as a library
+
+```ts
+import { createServer } from "@sso-auditor/mcp";
+import { createSession } from "@sso-auditor/core";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+
+const server = createServer({ session: createSession() }); // session is optional
+await server.connect(new StdioServerTransport());
+```
+
+Exports: `createServer(options?: { session?: AuditSession })`, `SERVER_NAME` (`"sso-auditor"`), `VERSION`, `toMcpTool`, `toCallToolResult`, `PROMPTS`, `renderPrompt`, `listClientRoots`. `server.ts` imports no transport, so another transport (for example Streamable HTTP) can be added in its own entry file.
 
 ## Dependencies
 
-Uses `@modelcontextprotocol/sdk` (MIT). Full docs come in a later phase.
+`@sso-auditor/core` and `@modelcontextprotocol/sdk` ^1.32 (both MIT).
+
+## License
+
+MIT. See [LICENSE](../../LICENSE).

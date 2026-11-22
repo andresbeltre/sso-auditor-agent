@@ -55,7 +55,7 @@ export function findEntries(code: string, idp?: IdpId): CatalogEntry[] {
 }
 
 function normaliseCode(c: string): string {
-  if (/^(AADSTS|MSIS)\d+$/i.test(c) || /^E\d{7}$/i.test(c)) return c.toUpperCase();
+  if (/^(AADSTS|MSIS)\d+$/i.test(c) || /^E0000\d{3}$/i.test(c)) return c.toUpperCase();
   return c;
 }
 
