@@ -18,7 +18,7 @@ export const IDP_INFO: Record<IdpId, IdpInfo> = {
     protocols: ["saml", "oidc"],
     hostSuffixes: [".okta.com", ".oktapreview.com", ".okta-emea.com"],
     pathHints: [],
-    codePattern: /\bE\d{7}\b/,
+    codePattern: /\bE0000\d{3}\b/, // every Okta API error code is E0000xxx; wider E+7-digit values look like employee IDs
     errorReferenceUrl: "https://developer.okta.com/docs/reference/error-codes/",
     logEvidence: "okta-system-log",
     fixtures: ["fixtures/okta/saml-response.xml", "fixtures/okta/saml-response-audience-mismatch.xml", "fixtures/okta/idp-metadata.xml", "fixtures/okta/sp-metadata.xml", "fixtures/okta/id-token.jwt"],

@@ -25,7 +25,7 @@ describe("summarizeArtifact on one-line inputs", () => {
     expect(summarize(code).code).toBe(code);
   });
 
-  it.each(["john_smith", "jane_doe_contoso", "Jane Doeberg", "pat_example_42"])(
+  it.each(["john_smith", "jane_doe_contoso", "Jane Doeberg", "pat_example_42", "E1234567"])(
     "does not show %s",
     (value) => {
       const s = summarize(value);
@@ -40,6 +40,11 @@ describe("summarizeArtifact on one-line inputs", () => {
     expect(s.code).toBeUndefined();
     expect(JSON.stringify(s)).not.toContain("john_smith");
     expect(s.errorCodes).toEqual(["AADSTS50105"]);
+  });
+
+  it("does not list an employee-number-shaped value as an Okta code", () => {
+    const s = summarize("user E7654321 locked");
+    expect(JSON.stringify(s)).not.toContain("E7654321");
   });
 
   it("keeps a catalog code with message text but hides the text", () => {
