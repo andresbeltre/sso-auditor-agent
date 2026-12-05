@@ -2,8 +2,6 @@
 
 > **Untested — written from Cursor's official docs ([cursor.com/docs/context/mcp](https://cursor.com/docs/context/mcp)).** Nobody has confirmed these steps in Cursor yet. If you do, please open an issue or pull request.
 
-> **Pre-release:** `@sso-auditor/mcp` is not published to npm yet, so the `npx` config below won't start the server until it is. Use [From source](#from-source-works-today) for now.
-
 Requires Node.js 20 or later.
 
 ## Configure
@@ -29,7 +27,7 @@ Optional environment variables go in `env`, for example `"env": { "SSO_AUDITOR_A
 
 The Cursor CLI (`agent`) uses the same configuration.
 
-## From source (works today)
+## From source
 
 ```bash
 git clone https://github.com/andresbeltre/sso-auditor-agent.git
@@ -67,7 +65,6 @@ Cursor lists MCP roots as supported. When it shares roots, the server reads only
 ## Troubleshooting
 
 - **Server errors:** Output panel (Cmd+Shift+U / Ctrl+Shift+U) > **MCP Logs**.
-- **Before publish, `npx` fails with a 404 from npm:** use From source.
 - **"outside the folders the client shared (MCP roots)":** open the file's folder as the project.
 - **"only absolute paths are accepted":** ask for the full path.
 

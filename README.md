@@ -4,7 +4,7 @@ SSO Auditor diagnoses broken single sign-on logins (SAML, OIDC, IdP error codes)
 
 It runs locally in two ways: as an **MCP server** inside the AI app you already use (Claude Code, Claude Desktop, OpenAI Codex, Gemini/Antigravity CLI, Cursor, VS Code + GitHub Copilot), or as a **CLI** that calls Claude with your Anthropic API key. The local process reads your files, and masking hides people's names, emails, user IDs and groups before anything reaches a model.
 
-> **Status: pre-release. The packages are not published to npm yet.** Until they are, `npx -y @sso-auditor/mcp`, `npm install -g @sso-auditor/cli` and the Claude Code plugin will not work. Run from source instead:
+> **Status: early release (0.1.0).** The packages are on npm. Error-catalog entries are sourced from vendor docs and not yet confirmed in live tenants; see [IdP coverage](docs/idp-coverage.md). To run from source instead:
 >
 > ```bash
 > git clone https://github.com/andresbeltre/sso-auditor-agent.git
@@ -69,7 +69,7 @@ The model sees the NameID as `s***@example.org` and the name attributes as `pers
 
 ## Install the MCP server
 
-After publish, every app runs `npx -y @sso-auditor/mcp`. Before publish, use the from-source command above. Each page has the exact config, the from-source variant, and a verification step using a repo fixture.
+Every app runs `npx -y @sso-auditor/mcp`. Each page has the exact config, the from-source variant, and a verification step using a repo fixture.
 
 | App | One line | Page | Status |
 |---|---|---|---|

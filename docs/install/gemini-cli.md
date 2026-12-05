@@ -2,8 +2,6 @@
 
 > **Untested — written from the official Antigravity CLI and Gemini CLI docs ([antigravity.google/docs/mcp](https://antigravity.google/docs/mcp/), [geminicli.com/docs/tools/mcp-server](https://geminicli.com/docs/tools/mcp-server/)).** Nobody has confirmed these steps in either tool yet. If you do, please open an issue or pull request.
 
-> **Pre-release:** `@sso-auditor/mcp` is not published to npm yet, so the `npx` config below won't start the server until it is. Use [From source](#from-source-works-today) for now.
-
 **Gemini CLI was replaced by Antigravity CLI (`agy`) on June 18, 2026**, according to geminicli.com. Both read a JSON `mcpServers` block, but from different files. Use the section for the tool you have. Requires Node.js 20 or later.
 
 ## Antigravity CLI (`agy`)
@@ -53,7 +51,7 @@ Don't set `"trust": true` (or `--trust`) unless you want to skip every tool-call
 
 Check it: `gemini mcp list`, or `/mcp` in a session. Stdio servers show as Connected only when the current folder is trusted (`gemini trust`).
 
-## From source (works today)
+## From source
 
 ```bash
 git clone https://github.com/andresbeltre/sso-auditor-agent.git
@@ -93,7 +91,6 @@ Paths must be absolute. Neither tool's MCP docs say whether it shares MCP roots.
 
 ## Troubleshooting
 
-- **Before publish, `npx` fails with a 404 from npm:** use From source.
 - **Gemini CLI shows the server as disconnected:** trust the folder (`gemini trust`).
 - **"the client shared no folders (MCP roots)" or "outside the folders the client shared (MCP roots)":** the app supports MCP roots and the file is not inside a folder it shares. Open the file's folder as the workspace or project, or move the file into it.
 - **"only absolute paths are accepted":** give the full path.

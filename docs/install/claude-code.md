@@ -2,8 +2,6 @@
 
 > **Tested: pending maintainer verification.** These steps follow Claude Code's official docs and the commands were checked against `claude` 2.1.325's `--help`; the end-to-end run in Claude Code has not been confirmed yet.
 
-> **Pre-release:** `@sso-auditor/mcp` is not published to npm yet, so the `npx` commands below (and the plugin, which runs `npx`) won't start the server until it is. Use [From source](#from-source-works-today) for now.
-
 Requires Node.js 20 or later.
 
 ## Option A: the plugin (server + `sso-audit` skill)
@@ -53,7 +51,7 @@ The same server as JSON (for `.mcp.json`, or `claude mcp add-json sso-auditor '<
 }
 ```
 
-## From source (works today)
+## From source
 
 ```bash
 git clone https://github.com/andresbeltre/sso-auditor-agent.git
@@ -64,7 +62,7 @@ npm run check:mcp   # should print: MCP ROUNDTRIP OK (<n> tools)
 claude mcp add --transport stdio --scope user sso-auditor -- node "$PWD/packages/mcp/dist/stdio.js"
 ```
 
-The plugin can't run from source (its config starts `npx`), so before publish use this instead of Option A.
+The plugin always runs the published package with `npx`, so to run from source use this `claude mcp add` command instead of Option A.
 
 ## Which files it can read
 
@@ -83,7 +81,7 @@ A quick check without files: ask "What does AADSTS50105 mean? Use sso-auditor." 
 
 ## Troubleshooting
 
-- **`Failed to connect`:** run the command by hand (`npx -y @sso-auditor/mcp`, or `node /abs/path/packages/mcp/dist/stdio.js`); it should wait silently for input (press Ctrl+C). Before publish, `npx` fails with a 404 from npm: use From source.
+- **`Failed to connect`:** run the command by hand (`npx -y @sso-auditor/mcp`, or `node /abs/path/packages/mcp/dist/stdio.js`); it should wait silently for input (press Ctrl+C).
 - **Slow first start with `npx`:** raise the startup timeout, for example `MCP_TIMEOUT=10000 claude`.
 - **"the client shared no folders (MCP roots)" or "outside the folders the client shared":** the file is outside the folder Claude Code was started in; use `/add-dir`.
 - **"only absolute paths are accepted":** ask Claude to use the full path.

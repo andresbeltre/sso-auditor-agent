@@ -4,8 +4,6 @@
 
 Use this package for scripts, CI, or when you have an Anthropic API key and no AI app. If you use an AI app (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code + Copilot), use [`@sso-auditor/mcp`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/mcp/README.md) instead: the app does the reasoning on your existing subscription and no API key is needed.
 
-> **Status: pre-release.** `@sso-auditor/cli` is not published to npm yet, so `npm install -g @sso-auditor/cli` and `npx @sso-auditor/cli` don't work yet. Use [From source](#from-source) until it is published.
-
 ## Install
 
 Requires Node.js 20 or later and an [Anthropic API key](https://console.anthropic.com).

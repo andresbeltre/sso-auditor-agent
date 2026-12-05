@@ -2,8 +2,6 @@
 
 > **Tested: pending maintainer verification.** These steps follow the official Claude Desktop docs; the end-to-end run has not been confirmed yet.
 
-> **Pre-release:** `@sso-auditor/mcp` is not published to npm yet, so the `npx` config below won't start the server until it is. Use [From source](#from-source-works-today) for now.
-
 Requires Node.js 20 or later installed on your machine (`node` and `npx` on your `PATH`).
 
 ## Configure
@@ -43,7 +41,7 @@ Optional environment variables go in `env`:
 
 `SSO_AUDITOR_ALLOWED_DIRS` limits which folders the server may read (absolute paths, `:`-separated on macOS/Linux, `;` on Windows). `SSO_AUDITOR_MASK` turns masking off; read [docs/privacy.md](../privacy.md) first.
 
-## From source (works today)
+## From source
 
 ```bash
 git clone https://github.com/andresbeltre/sso-auditor-agent.git
@@ -86,7 +84,6 @@ Paths must be absolute. The Claude Desktop docs don't say whether it shares MCP 
 
 - **Server not listed:** check the JSON is valid and that you fully quit the app (not just closed the window). Logs: `~/Library/Logs/Claude/mcp.log` and `mcp-server-sso-auditor.log` (macOS), `%APPDATA%\Claude\logs` (Windows).
 - **`ENOENT` with `${APPDATA}` in the path (Windows):** add `"APPDATA": "C:\\Users\\you\\AppData\\Roaming"` to `env` and make sure npm is installed globally (`npm install -g npm`), as the docs advise.
-- **Before publish, `npx` fails with a 404 from npm:** use From source.
 - **"the client shared no folders (MCP roots)" or "outside the folders the client shared (MCP roots)":** the app supports MCP roots and the file is not inside a folder it shares. Open the file's folder as the workspace or project, or move the file into it.
 - **"only absolute paths are accepted":** give the full path.
 - **"Unknown artifact_id":** the server restarted; load the file again by path.

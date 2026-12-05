@@ -2,8 +2,6 @@
 
 > **Untested — written from VS Code's official docs ([code.visualstudio.com/docs/agent-customization/mcp-servers](https://code.visualstudio.com/docs/agent-customization/mcp-servers), [MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), [MCP developer guide](https://code.visualstudio.com/api/extension-guides/ai/mcp)).** Nobody has confirmed these steps in VS Code yet. If you do, please open an issue or pull request.
 
-> **Pre-release:** `@sso-auditor/mcp` is not published to npm yet, so the `npx` config below won't start the server until it is. Use [From source](#from-source-works-today) for now.
-
 Requires Node.js 20 or later.
 
 VS Code currently has two MCP config formats. The docs recommend the Copilot one for new setups; the older editor-managed format (`.vscode/mcp.json` with a `servers` key) belongs to the "Local harness", which the docs say will be removed in February 2027.
@@ -49,7 +47,7 @@ Or add it to your user profile from a shell:
 code --add-mcp '{"name":"sso-auditor","type":"stdio","command":"npx","args":["-y","@sso-auditor/mcp"]}'
 ```
 
-## From source (works today)
+## From source
 
 ```bash
 git clone https://github.com/andresbeltre/sso-auditor-agent.git
@@ -91,7 +89,6 @@ Paths must be absolute. The docs say the Local harness (Option B) gives servers 
 
 - **Server running but tools missing:** a running server doesn't guarantee its tools are available in the current chat session; check the tools picker.
 - **Trust decisions:** reset them with **MCP: Reset Trust**.
-- **Before publish, `npx` fails with a 404 from npm:** use From source.
 - **"the client shared no folders (MCP roots)" or "outside the folders the client shared (MCP roots)":** the app supports MCP roots and the file is not inside a folder it shares. Open the file's folder as the workspace or project, or move the file into it.
 - **"only absolute paths are accepted":** ask for the full path.
 

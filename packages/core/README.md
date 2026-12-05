@@ -6,8 +6,6 @@ Core has no network access and makes no AI calls. Its only dependency is `fast-x
 
 Use this package to build your own front end (another agent framework, a web service, a test harness). To use SSO Auditor directly, pick the MCP server or the CLI.
 
-> **Status: pre-release.** Not published to npm yet. Until it is, build from source (below) and import from `packages/core/dist/index.js`, or use an npm workspace.
-
 ## Install
 
 Requires Node.js 20 or later. ESM only.

@@ -2,8 +2,6 @@
 
 > **Untested — written from Codex's official docs ([learn.chatgpt.com/docs/extend/mcp](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)).** Nobody has confirmed these steps in Codex yet. If you do, please open an issue or pull request.
 
-> **Pre-release:** `@sso-auditor/mcp` is not published to npm yet, so the `npx` config below won't start the server until it is. Use [From source](#from-source-works-today) for now.
-
 The Codex CLI, the IDE extension and the Codex app share one configuration, so this setup works in all three. Requires Node.js 20 or later.
 
 ## Option A: `codex mcp add`
@@ -34,7 +32,7 @@ SSO_AUDITOR_ALLOWED_DIRS = "/Users/you/sso-cases"
 
 `startup_timeout_sec` (default 10) gives `npx` time to download the package on first start. The `env` table is optional. `SSO_AUDITOR_MASK` turns masking off; read [docs/privacy.md](../privacy.md) first.
 
-## From source (works today)
+## From source
 
 ```bash
 git clone https://github.com/andresbeltre/sso-auditor-agent.git
@@ -69,7 +67,6 @@ Paths must be absolute. Codex's MCP docs don't say whether Codex shares MCP root
 ## Troubleshooting
 
 - **Server times out on start:** raise `startup_timeout_sec`.
-- **Before publish, `npx` fails with a 404 from npm:** use From source.
 - **IDE extension or app doesn't show the server:** restart it after changing the config.
 - **"the client shared no folders (MCP roots)" or "outside the folders the client shared (MCP roots)":** the app supports MCP roots and the file is not inside a folder it shares. Open the file's folder as the workspace or project, or move the file into it.
 - **"only absolute paths are accepted":** give the full path.

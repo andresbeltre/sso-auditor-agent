@@ -2,8 +2,6 @@
 
 `sso-auditor-mcp`: a local [MCP](https://modelcontextprotocol.io) server that gives your AI app the SSO diagnosis tools from [`@sso-auditor/core`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/core/README.md). Your app's model does the reasoning, on your existing subscription; the server reads files, runs the checks and masks the results on your machine. It speaks stdio and makes no network calls.
 
-> **Status: pre-release.** `@sso-auditor/mcp` is not published to npm yet, so `npx -y @sso-auditor/mcp` doesn't work yet. Until it is, run the server [from source](#from-source).
-
 ## Install
 
 Requires Node.js 20 or later.
