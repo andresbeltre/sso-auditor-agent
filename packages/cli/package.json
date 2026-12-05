@@ -1,0 +1,35 @@
+{
+  "name": "@sso-auditor/cli",
+  "version": "0.1.0",
+  "description": "AI agent CLI for diagnosing SSO/SAML/OIDC misconfigurations using Claude tool-use",
+  "type": "module",
+  "bin": {
+    "sso-auditor": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "tsc -b ../.. && tsx src/index.ts",
+    "prepublishOnly": "tsc -b"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
+    "@sso-auditor/core": "0.1.0",
+    "chalk": "^5.4.1",
+    "commander": "^13.1.0",
+    "dotenv": "^16.4.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andresbeltre/sso-auditor-agent.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

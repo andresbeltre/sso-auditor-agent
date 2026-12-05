@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FIXTURE (synthetic): modeled on PingFederate IdP metadata, see https://docs.pingidentity.com/pingfederate/13.1/administrators_reference_guide/help_idp_protocol_endpoints.html (lists /idp/SSO.saml2 and /idp/SLO.saml2; the rest of the shape is not from a vendor sample) -->
+<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" entityID="https://sso.example.com">
+  <md:IDPSSODescriptor WantAuthnRequestsSigned="false" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+    <md:KeyDescriptor use="signing">
+      <ds:KeyInfo>
+        <ds:X509Data>
+          <!-- Self-signed synthetic certificate, CN=Ping Synthetic Test Signing; no private key is stored -->
+          <ds:X509Certificate>
+            MIIDDDCCAfSgAwIBAgIUPdMm2SqOwdixTZw2p0ZiUR/wqzUwDQYJKoZIhvcNAQELBQAwJjEkMCIG
+            A1UEAwwbUGluZyBTeW50aGV0aWMgVGVzdCBTaWduaW5nMB4XDTI2MTExNTE1MDk1OVoXDTM2MTEx
+            MjE1MDk1OVowJjEkMCIGA1UEAwwbUGluZyBTeW50aGV0aWMgVGVzdCBTaWduaW5nMIIBIjANBgkq
+            hkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyGL08orowsZK5T5Vn9eMERVPfFAbLvNzK9tqkNv80cnD
+            KGWNpwO9iekI57uDm/kN35SKHPTq5U8sSnSj/WoHjos3B4ajWfaWpnK9Eb7lQhy7cDRpIn7gE4bR
+            W9+Il2CWfu5gWHyIGehd971Lg9yqT4LzjDL855W16JXNCVpCT9IWqwyz6eI3/nUtQnKSOS6xPDEg
+            EYb2TaCxfhHJs2Vjtg/1xoZqc9Fn8G/GjPfIrsfEb7LdhIAeJnNZ/xnNrLBt4kLr6kmRyFI7wmsC
+            n4jx09ujgmJ8ul5+tNaNpEceHfveRVN9vRQ55lYiTIvSX+JiPe7k9Wa+F+LZvfQvupxbMwIDAQAB
+            ozIwMDAdBgNVHQ4EFgQUfbln/RcVBIEHX2I1sLrGXott4YUwDwYDVR0TAQH/BAUwAwEB/zANBgkq
+            hkiG9w0BAQsFAAOCAQEAtLTILT3GhT45606lJ191DsgU2xHW71l+oTzHX9BzSh4lMwbLwtlA83hm
+            Hjv4vh3FkXDo58TPuXVuInUR2A9w0ybJbcF1BucjLemGjkupUFkYw/aoBJNUIqWiYsGRpIwKGe3Z
+            J4IyvlanvC7Kjgqi1kUglK+/HQDukHNSri3zTJsNduh5Wc+IDp93oXNp2LNpY5RT8ilCnYw+Va+s
+            ZkqlSfDO/glBvH+k+C/5ja95xTt5YljFc6323njDaPViDHms8lF3ej7YjDwVJPBUIFE8Bgj008VZ
+            dUeTDOjCezjDu+7iqM/BZEPm+b/XhsQymowDVAuCDwwbcP2T+EaxHiXW1Q==
+          </ds:X509Certificate>
+        </ds:X509Data>
+      </ds:KeyInfo>
+    </md:KeyDescriptor>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</md:NameIDFormat>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</md:NameIDFormat>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:transient</md:NameIDFormat>
+    <md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="https://sso.example.com/idp/SSO.saml2"/>
+    <md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://sso.example.com/idp/SSO.saml2"/>
+    <md:SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://sso.example.com/idp/SLO.saml2"/>
+  </md:IDPSSODescriptor>
+</md:EntityDescriptor>

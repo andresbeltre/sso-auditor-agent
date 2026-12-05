@@ -1,34 +1,23 @@
 {
-  "name": "sso-auditor-agent",
-  "version": "0.1.0",
-  "description": "AI agent for diagnosing SSO/SAML/OIDC misconfigurations using Claude tool-use",
+  "name": "sso-auditor-workspace",
+  "private": true,
   "type": "module",
-  "bin": {
-    "sso-auditor": "./dist/cli/index.js"
-  },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "tsx src/cli/index.ts",
-    "build": "tsc",
-    "start": "node dist/cli/index.js",
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
-    "demo:broken": "tsx src/cli/index.ts audit -i fixtures/saml-response-broken.xml --idp-metadata fixtures/idp-metadata.xml --sp-metadata fixtures/sp-metadata.xml",
-    "demo:expired": "tsx src/cli/index.ts audit -i fixtures/saml-response-expired.xml",
-    "demo:error": "tsx src/cli/index.ts audit --text AADSTS50105"
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^0.39.0",
-    "@peculiar/x509": "^1.12.3",
-    "chalk": "^5.4.1",
-    "commander": "^13.1.0",
-    "dotenv": "^16.4.7",
-    "fast-xml-parser": "^4.5.3",
-    "jsonwebtoken": "^9.0.2",
-    "zod": "^3.24.2"
+    "sync:skill": "tsc -b && node scripts/sync-skill.mjs",
+    "check:mcp": "tsc -b && node scripts/mcp-roundtrip.mjs packages/mcp/dist/stdio.js",
+    "docs:coverage": "tsc -b && node scripts/gen-coverage-doc.mjs",
+    "demo:broken": "tsc -b && tsx packages/cli/src/index.ts audit -i fixtures/saml-response-broken.xml --idp-metadata fixtures/idp-metadata.xml --sp-metadata fixtures/sp-metadata.xml",
+    "demo:expired": "tsc -b && tsx packages/cli/src/index.ts audit -i fixtures/saml-response-expired.xml",
+    "demo:error": "tsc -b && tsx packages/cli/src/index.ts audit --text AADSTS50105"
   },
   "devDependencies": {
-    "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^22.13.10",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",

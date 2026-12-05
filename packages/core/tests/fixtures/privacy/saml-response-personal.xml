@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="_priv001" Version="2.0" IssueInstant="2026-03-07T10:00:00Z" Destination="https://app.example.com/saml/acs">
+  <saml:Issuer>https://dev-123456.okta.com/app/exk1abc/sso/saml/metadata</saml:Issuer>
+  <ds:Signature>
+    <ds:SignedInfo><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/></ds:SignedInfo>
+    <ds:SignatureValue>SIGVALUEzzz123</ds:SignatureValue>
+  </ds:Signature>
+  <samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>
+  <saml:Assertion ID="_priv_assertion_001" Version="2.0" IssueInstant="2026-03-07T10:00:00Z">
+    <saml:Issuer>https://dev-123456.okta.com/app/exk1abc/sso/saml/metadata</saml:Issuer>
+    <saml:Subject>
+      <saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">
+   Jane.Doe@Contoso.com
+</saml:NameID>
+      <saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
+        <saml:SubjectConfirmationData NotOnOrAfter="2030-03-07T10:05:00Z" Recipient="https://app.example.com/saml/acs" Address="203.0.113.42"/>
+      </saml:SubjectConfirmation>
+    </saml:Subject>
+    <saml:Conditions NotBefore="2026-03-07T09:59:50Z" NotOnOrAfter="2030-03-07T10:05:00Z">
+      <saml:AudienceRestriction><saml:Audience>https://app.example.com</saml:Audience></saml:AudienceRestriction>
+    </saml:Conditions>
+    <saml:AuthnStatement AuthnInstant="2026-03-07T10:00:00Z">
+      <saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml:AuthnContextClassRef></saml:AuthnContext>
+    </saml:AuthnStatement>
+    <saml:AttributeStatement>
+      <saml:Attribute Name="http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"><saml:AttributeValue>jane.doe@contoso.com</saml:AttributeValue></saml:Attribute>
+      <saml:Attribute Name="http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname"><saml:AttributeValue>Jane</saml:AttributeValue></saml:Attribute>
+      <saml:Attribute Name="http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname"><saml:AttributeValue>Doeberg</saml:AttributeValue></saml:Attribute>
+      <saml:Attribute Name="http://schemas.xmlsoap.org/ws/2005/05/identity/claims/displayname"><saml:AttributeValue>Jane Doeberg</saml:AttributeValue></saml:Attribute>
+      <saml:Attribute Name="http://schemas.xmlsoap.org/claims/groups"><saml:AttributeValue>Finance-Admins</saml:AttributeValue><saml:AttributeValue>VPN Users</saml:AttributeValue></saml:Attribute>
+      <saml:Attribute Name="http://schemas.microsoft.com/ws/2008/06/identity/claims/role"><saml:AttributeValue>GlobalReader</saml:AttributeValue></saml:Attribute>
+      <saml:Attribute Name="mobilePhone"><saml:AttributeValue>+1 415 555 0134</saml:AttributeValue></saml:Attribute>
+      <saml:Attribute Name="http://schemas.microsoft.com/identity/claims/tenantid"><saml:AttributeValue>11111111-2222-3333-4444-555555555555</saml:AttributeValue></saml:Attribute>
+    </saml:AttributeStatement>
+  </saml:Assertion>
+</samlp:Response>

@@ -1,0 +1,14 @@
+{
+  "name": "sso-auditor",
+  "displayName": "SSO Auditor",
+  "version": "0.1.0",
+  "description": "Diagnose broken SSO logins: triage error screenshots and codes, and audit SAML responses, JWTs and IdP/SP metadata with the SSO Auditor MCP server.",
+  "author": {
+    "name": "Andrés Beltré",
+    "url": "https://github.com/andresbeltre"
+  },
+  "homepage": "https://github.com/andresbeltre/sso-auditor-agent",
+  "repository": "https://github.com/andresbeltre/sso-auditor-agent",
+  "license": "MIT",
+  "keywords": ["sso", "saml", "oidc", "jwt", "mcp", "diagnostics"]
+}

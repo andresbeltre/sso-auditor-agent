@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FIXTURE (synthetic): modeled on Google Workspace IdP metadata, see https://support.google.com/a/answer/6330801 (redirects to knowledge.workspace.google.com/admin/apps/sso-assertion-requirements; that page describes the SP side, IdP issuer/SSO URL shape is not from a vendor sample) -->
+<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" entityID="https://accounts.google.com/o/saml2?idpid=C01fakeidp">
+  <md:IDPSSODescriptor WantAuthnRequestsSigned="false" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+    <md:KeyDescriptor use="signing">
+      <ds:KeyInfo>
+        <ds:X509Data>
+          <!-- Self-signed synthetic certificate, CN=Google Synthetic Test Signing; no private key is stored -->
+          <ds:X509Certificate>
+            MIIDEDCCAfigAwIBAgIUH2gnYwFIIekHRhibt2l6zEQzLpMwDQYJKoZIhvcNAQELBQAwKDEmMCQG
+            A1UEAwwdR29vZ2xlIFN5bnRoZXRpYyBUZXN0IFNpZ25pbmcwHhcNMjYxMTE1MTUwOTU5WhcNMzYx
+            MTEyMTUwOTU5WjAoMSYwJAYDVQQDDB1Hb29nbGUgU3ludGhldGljIFRlc3QgU2lnbmluZzCCASIw
+            DQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAJjSIxdttGCcDxT3JhWl7NexjrPg4o5CyaXYro6m
+            /bbANf+P/WouBPO9kN/Gv/toV8FcsB3q+r2XRFWsd4IzvMAqw5c0HGAGu3MJuLfYAQxoRMLU2VS9
+            xA04L0h4DlZYW13gUhibd6YtQBz4/qCy/tC4c+cQpSdZL5RcJMlmI8+rbNZl+iX6KYX6STQURHJ4
+            ANeIRof7RnAui2EjO4CyKbnOLKNkrkBFUwv3usL0CxO7Mf9nu54KjsB3gIiLDTlJE5QH09qVL484
+            jfthgp0dA119KJOH/UTQyCkSZuXxsMYLzDjFWONy5qqzUGYa/r02J0taRQ6Pnw7ch9ZxzaCmMeEC
+            AwEAAaMyMDAwHQYDVR0OBBYEFGEC7EB3wQCZBIjk3ULsS6hOfl8DMA8GA1UdEwEB/wQFMAMBAf8w
+            DQYJKoZIhvcNAQELBQADggEBACvVq+dA2syKcOXfclfmSYUqFD7uztvEsYIHd7C2cJGEsceNu2D3
+            P5D4jMDnhxwggQDDkS5zPbgPuNRHWs7wQPx61SMWu48pBrtc9VUhfgEJ4JugcvNTfuTxWr7ZTVLw
+            K5bLpDALcCIvg1nFn/M9W1e/W7Y7VwYbYhLShegg3/IJUmQs5/vYYKHbQSZLGotgwBw98iX9W78X
+            Dk5tX027bvRLXheHu42Hf7mxxtkAqGiRa2s1UJJOYZKKrH6NhtIYiRmkxI4ex2aGlhwBHJA44uw5
+            TBag9JxwUP2P49Q+UBdFdBMB4xp5DulPQ2NTP2dc0G/NwFP0aPYw+ecCOnnycUw=
+          </ds:X509Certificate>
+        </ds:X509Data>
+      </ds:KeyInfo>
+    </md:KeyDescriptor>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</md:NameIDFormat>
+    <md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="https://accounts.google.com/o/saml2/idp?idpid=C01fakeidp"/>
+    <md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://accounts.google.com/o/saml2/idp?idpid=C01fakeidp"/>
+  </md:IDPSSODescriptor>
+</md:EntityDescriptor>

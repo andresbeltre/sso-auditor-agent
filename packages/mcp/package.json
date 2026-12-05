@@ -1,0 +1,45 @@
+{
+  "name": "@sso-auditor/mcp",
+  "version": "0.1.0",
+  "description": "MCP server exposing SSO/SAML/OIDC diagnostic tools from @sso-auditor/core",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "sso",
+    "saml",
+    "oidc",
+    "diagnostics"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andresbeltre/sso-auditor-agent.git",
+    "directory": "packages/mcp"
+  },
+  "type": "module",
+  "bin": {
+    "sso-auditor-mcp": "dist/stdio.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@sso-auditor/core": "0.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepublishOnly": "tsc -b"
+  }
+}

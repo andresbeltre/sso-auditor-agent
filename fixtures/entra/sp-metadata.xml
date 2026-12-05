@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FIXTURE (synthetic): SP metadata paired with the Microsoft Entra ID fixtures; standard SAML 2.0 SPSSODescriptor shape; no vendor sample was read -->
+<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" entityID="https://app.example.com">
+  <md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="true" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+    <md:KeyDescriptor use="signing">
+      <ds:KeyInfo>
+        <ds:X509Data>
+          <!-- Self-signed synthetic certificate, CN=Synthetic SP Test Signing; no private key is stored -->
+          <ds:X509Certificate>
+            MIIDCDCCAfCgAwIBAgIUEytsRI1BMlj6S91LvqvOZhWO6W4wDQYJKoZIhvcNAQELBQAwJDEiMCAG
+            A1UEAwwZU3ludGhldGljIFNQIFRlc3QgU2lnbmluZzAeFw0yNjExMTUxNTA5NTlaFw0zNjExMTIx
+            NTA5NTlaMCQxIjAgBgNVBAMMGVN5bnRoZXRpYyBTUCBUZXN0IFNpZ25pbmcwggEiMA0GCSqGSIb3
+            DQEBAQUAA4IBDwAwggEKAoIBAQDOsfIsRWOCsaS5qh/UmyfFc9tg7ev8ham6uIsdHp6ubQFuPm7/
+            Z3qA1a7g4PJ8HNnpZcXKXTWQOm3lJh4OWMDEubJWdkoByyELgJMY1ft2YPYFbCCTp4Jxr61mHtUk
+            fW0/IyZsOMLDTeYRai0YWE4aAOcQNm5K0T9/ougEcoZGfmZFCEsGecjKMlBjkmC2L3meqAXgCJti
+            9CgdQ1V6oIBvDtl/sJhcIlHoa4mOmyoFqpOeuL3ZT/oMSFd4TU5pB+aEd67qi1ZDOs/lP/90yXRM
+            Vend79elxQQAZ1v4iel0orsXzq507iajvJq/cLvqY8jRpX5qiUMcnmy2D7o7jtVDAgMBAAGjMjAw
+            MB0GA1UdDgQWBBQyS+6RgQjh3rFDcIoEkc+HDRq5/zAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3
+            DQEBCwUAA4IBAQBCL7hUUDVJf8EISSK7dmxRSXxAQVxG+vU47Hs9GgeYmiQlY9i+3VhvBg+jFggm
+            E3nwR5gXDhvkdjU93Wpz0LZIg82Tnw1nqS2Acit6Z3IYbs0UnavP2ZA7kadHb3bDPkqbRtaY6whM
+            yGdxlr8C3djnCItEmc6JQ4IXuTw5kVjNRb3NDAj9Mb52y0Hj3mR5Nnk/qbPvve84Fr9xBxXBHYAL
+            wSFb6o2jd8VQlPicGw7PeuLw7QSLpLp1T7/mbmhg2sz8kV7mbASxrSHmNVImjqF0NS7woz9tB2eW
+            EceDBv5mdJqi9V04TBN8+IXYMiAhglwvD5fbhEXrnTjH+OIo/1Od
+          </ds:X509Certificate>
+        </ds:X509Data>
+      </ds:KeyInfo>
+    </md:KeyDescriptor>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</md:NameIDFormat>
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</md:NameIDFormat>
+    <md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="https://app.example.com/saml/acs" index="0" isDefault="true"/>
+  </md:SPSSODescriptor>
+</md:EntityDescriptor>
