@@ -1,8 +1,8 @@
 # @sso-auditor/cli
 
-`sso-auditor`: a command-line SSO diagnosis agent. You give it SAML responses, JWTs, IdP/SP metadata, an error code, a HAR capture or an error screenshot; Claude (through the Anthropic API, with your API key) calls the [`@sso-auditor/core`](../core/README.md) tools on them and prints a report with ranked issues and fix steps.
+`sso-auditor`: a command-line SSO diagnosis agent. You give it SAML responses, JWTs, IdP/SP metadata, an error code, a HAR capture or an error screenshot; Claude (through the Anthropic API, with your API key) calls the [`@sso-auditor/core`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/core/README.md) tools on them and prints a report with ranked issues and fix steps.
 
-Use this package for scripts, CI, or when you have an Anthropic API key and no AI app. If you use an AI app (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code + Copilot), use [`@sso-auditor/mcp`](../mcp/README.md) instead: the app does the reasoning on your existing subscription and no API key is needed.
+Use this package for scripts, CI, or when you have an Anthropic API key and no AI app. If you use an AI app (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code + Copilot), use [`@sso-auditor/mcp`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/mcp/README.md) instead: the app does the reasoning on your existing subscription and no API key is needed.
 
 > **Status: pre-release.** `@sso-auditor/cli` is not published to npm yet, so `npm install -g @sso-auditor/cli` and `npx @sso-auditor/cli` don't work yet. Use [From source](#from-source) until it is published.
 
@@ -37,9 +37,9 @@ Everywhere below, replace `sso-auditor` with `node <repo>/packages/cli/dist/inde
 | `ANTHROPIC_MODEL` | no | `claude-opus-5-5` | Model id for every request. |
 | `ANTHROPIC_EFFORT` | no | `medium` | Reasoning effort: `low`, `medium`, `high`, `xhigh` or `max`. Any other value prints a warning and uses `medium`. |
 | `AGENT_MAX_ITERATIONS` | no | `10` | Maximum model turns before the agent stops. |
-| `SSO_AUDITOR_ALLOWED_DIRS` | no | unset | Restrict file reads (all inputs except `--image`) to these absolute directories, separated by `:` (macOS/Linux) or `;` (Windows). See [Path rules](../../docs/privacy.md#path-rules). |
+| `SSO_AUDITOR_ALLOWED_DIRS` | no | unset | Restrict file reads (all inputs except `--image`) to these absolute directories, separated by `:` (macOS/Linux) or `;` (Windows). See [Path rules](https://github.com/andresbeltre/sso-auditor-agent/blob/main/docs/privacy.md#path-rules). |
 
-On start the CLI loads a `.env` file from the **current directory** (with [dotenv](https://github.com/motdotla/dotenv)), and values in it **override** variables already set in your shell. The repository's [`.env.example`](../../.env.example) lists the variables.
+On start the CLI loads a `.env` file from the **current directory** (with [dotenv](https://github.com/motdotla/dotenv)), and values in it **override** variables already set in your shell. The repository's [`.env.example`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/.env.example) lists the variables.
 
 `SSO_AUDITOR_MASK` (the MCP server's masking switch) is ignored by the CLI. Use `--no-mask`.
 
@@ -123,7 +123,7 @@ Raw file content stays in the CLI process's memory and is gone when it exits. Re
 
 The model can also call `load_artifact` or `extract_from_har` with a path of its own; the CLI reads such files locally under the same path rules and returns only masked results.
 
-Full details per mode, including exactly what masking hides and keeps: [docs/privacy.md](../../docs/privacy.md).
+Full details per mode, including exactly what masking hides and keeps: [docs/privacy.md](https://github.com/andresbeltre/sso-auditor-agent/blob/main/docs/privacy.md).
 
 ## Dependencies
 
@@ -131,4 +131,4 @@ Full details per mode, including exactly what masking hides and keeps: [docs/pri
 
 ## License
 
-MIT. See [LICENSE](../../LICENSE).
+MIT. See [LICENSE](https://github.com/andresbeltre/sso-auditor-agent/blob/main/LICENSE).

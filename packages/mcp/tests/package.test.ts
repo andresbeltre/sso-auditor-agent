@@ -11,7 +11,7 @@ describe("package metadata", () => {
     expect(pkg.version).toBe("0.1.0");
     expect(pkg.license).toBe("MIT");
     expect(pkg.files).toEqual(["dist"]);
-    expect(pkg.bin).toEqual({ "sso-auditor-mcp": "./dist/stdio.js" });
+    expect(pkg.bin).toEqual({ "sso-auditor-mcp": "dist/stdio.js" });
   });
 
   it("depends only on the sdk and core", () => {
