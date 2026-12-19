@@ -11,3 +11,6 @@ fixtures/real/
 
 # Agent worktrees (local only)
 .claude/worktrees/
+
+# Live-tenant test output (holds real SAML responses and tokens)
+e2e/live/out/

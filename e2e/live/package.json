@@ -1,0 +1,28 @@
+{
+  "name": "sso-integration-agent-live-tests",
+  "private": true,
+  "type": "module",
+  "description": "Live-tenant tests: a local test app (SAML SP and OIDC client) and a browser driver that sign in through a real IdP, then run sso-auditor verify on what came back.",
+  "scripts": {
+    "plan": "node plan.mjs",
+    "server": "node server.mjs",
+    "signin": "node signin.mjs",
+    "selftest": "node selftest.mjs"
+  },
+  "dependencies": {
+    "@node-saml/node-saml": "^5.2.0",
+    "openid-client": "^6.9.1",
+    "selfsigned": "^5.5.0"
+  },
+  "devDependencies": {
+    "oidc-provider": "^9.5.0",
+    "undici": "^7.30.5",
+    "xml-crypto": "^6.1.2"
+  },
+  "peerDependencies": {
+    "playwright": ">=1.40.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
