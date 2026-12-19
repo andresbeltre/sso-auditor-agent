@@ -277,7 +277,7 @@ npm run demo:error    # the error code AADSTS50105
 
 Issues and pull requests are welcome, especially:
 
-- **Live-tenant runs of the setup guides:** follow a guide in a test tenant, sign in, and report which steps matched the console (and the `verify_integration` result). A guide moves to `live-tenant` once someone has.
+- **Live-tenant runs of the setup guides:** follow a guide in a test tenant, sign in, and report which steps matched the console (and the `verify_integration` result). [docs/testing/live-tenants.md](docs/testing/live-tenants.md) has the protocol and the harness in [`e2e/live`](e2e/live/README.md) does the sign-in. A guide moves to `live-tenant` once a run passes.
 - **New setup guides** (AD FS, Ping Identity, Google OIDC), written from the vendor's pages with the same rules as catalog entries.
 - **Live-tenant verification** of catalog entries: say which codes you checked, in which IdP, and what you saw. See [docs/idp-coverage.md](docs/idp-coverage.md#contributing-a-verification).
 - **Install confirmations** for the untested apps, or fixes to their pages.
