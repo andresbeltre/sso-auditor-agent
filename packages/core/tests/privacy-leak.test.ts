@@ -169,6 +169,15 @@ describe("privacy leak test", () => {
       protocol: "saml",
       issues: [{ severity: "HIGH", title: FREE, detail: FREE, affectedSystem: "idp", remediation: [FREE] }],
     });
+    await call("plan_integration", {
+      idp: "okta",
+      protocol: "saml",
+      app_name: FREE,
+      sp_entity_id: "Jane.Doe@contoso.com",
+      acs_url: FREE,
+      attributes: [FREE, "Jane.Doe@contoso.com"],
+    });
+    await call("plan_integration", { idp: "entra", protocol: "saml", app_name: "App", sp_metadata_path: FIXTURE });
     await call("parse_idp_metadata", { xml: `<EntityDescriptor><IDPSSODescriptor/>${FREE}</EntityDescriptor>` });
     await call("parse_sp_metadata", { xml: `<EntityDescriptor><SPSSODescriptor/>${FREE}</EntityDescriptor>` });
 

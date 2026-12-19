@@ -20,6 +20,7 @@ describe("tool registry", () => {
       "decode_jwt", "validate_oidc_claims", "lookup_error_code", "generate_diagnosis_report",
       "load_artifact", "check_identity_values",
       "triage_error", "collect_evidence_instructions", "extract_from_har",
+      "plan_integration",
     ]);
     expect(TOOL_NAMES).toEqual(TOOL_DEFINITIONS.map((t) => t.name));
   });
