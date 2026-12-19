@@ -1,7 +1,7 @@
 export type { InputType, Severity, AffectedSystem, DiagnosisIssue, DiagnosisReport } from "./types.js";
 export type { ToolResult, ToolDefinition } from "./tools/types.js";
 export { TOOL_DEFINITIONS, validateToolInput, executeTool, TOOL_NAMES } from "./tools/registry.js";
-export { AUDIT_METHOD } from "./method.js";
+export { AUDIT_METHOD, SETUP_METHOD } from "./method.js";
 export { detectInputType } from "./parsers/detect.js";
 export { decodeBase64Saml, parseSamlXml } from "./parsers/saml.js";
 export type { SamlSubject, SamlConditions, SamlAuthnStatement, ParsedSamlAssertion, ParsedSamlResponse } from "./parsers/saml.js";

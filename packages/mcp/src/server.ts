@@ -6,7 +6,7 @@ import {
   ListToolsRequestSchema,
   RootsListChangedNotificationSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { AUDIT_METHOD, TOOL_DEFINITIONS, createSession, executeTool, type AuditSession } from "@sso-auditor/core";
+import { AUDIT_METHOD, SETUP_METHOD, TOOL_DEFINITIONS, createSession, executeTool, type AuditSession } from "@sso-auditor/core";
 import { PROMPTS, renderPrompt } from "./prompts.js";
 import { listClientRoots } from "./roots.js";
 import { toCallToolResult, toMcpTool } from "./tools.js";
@@ -21,7 +21,7 @@ export function createServer(options: ServerOptions = {}): Server {
   const session = options.session ?? createSession();
   const server = new Server(
     { name: SERVER_NAME, version: VERSION },
-    { capabilities: { tools: {}, prompts: {} }, instructions: AUDIT_METHOD },
+    { capabilities: { tools: {}, prompts: {} }, instructions: `${AUDIT_METHOD}\n${SETUP_METHOD}` },
   );
 
   // ── MCP roots ─────────────────────────────────────────────────────────────

@@ -130,3 +130,40 @@ Always specify WHERE to make the change (which admin console, which menu path) w
 - Never invent menu paths.
 - If a step is marked unconfirmed, say so.
 `;
+
+/**
+ * How to use plan_integration and verify_integration. Appended to the MCP
+ * server's instructions and embedded in the sso-setup skill.
+ */
+export const SETUP_METHOD = `\
+## SETTING UP A NEW INTEGRATION (plan_integration, verify_integration)
+
+Use these when someone is connecting an app to an identity provider, not only when a login is broken.
+
+### 1. Gather the app's values
+- SAML: the app's SP entity ID, ACS URL, the NameID format it matches users on, and the attributes it needs.
+  The best source is the app's SP metadata file: pass it by absolute path (sp_metadata_path) and the plan
+  fills those values from it.
+- OIDC: the app's redirect URIs and its client type (web app with a server-side secret, single-page app, or native app).
+- Ask the user for anything missing. Never invent an entity ID, URL or NameID format.
+
+### 2. Plan
+1. Call plan_integration with idp, protocol and the values. With no arguments it lists the covered IdP/protocol pairs.
+2. Fix every preflight finding with severity "error" before the admin touches the console; warnings need a decision.
+   If missing is not empty, ask for those values.
+3. Give the user the steps in order, with each step's menu path and the vendor's field names. Repeat the plan's
+   values exactly. If a step has pathConfirmed false, say the path is not confirmed by the vendor page and give its note.
+4. Give the handoff list: which IdP values the app's admin enters where. Values marked secret go straight into the
+   app's secret store: tell the user never to paste them into chat, tickets or email.
+
+### 3. Verify, twice
+1. Before the first sign-in: call verify_integration with the IdP metadata (SAML) or discovery document (OIDC)
+   saved to files, plus the app's values. Resolve any fail.
+2. After a test sign-in with an assigned test user: call verify_integration again with the SAML response
+   (from SAML-tracer, or extract_from_har on a HAR file) or the ID token. Verdict "working" means the checks passed;
+   "broken" lists who fixes what.
+3. If the sign-in showed an error page instead, switch to the audit method above: triage_error first.
+
+verify_integration checks signatures for presence only; the app verifies them with the IdP's key, so a
+"working" verdict also needs the app to have let the user in.
+`;

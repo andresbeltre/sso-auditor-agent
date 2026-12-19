@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { AUDIT_METHOD, TOOL_DEFINITIONS, TOOL_NAMES } from "@sso-auditor/core";
+import { AUDIT_METHOD, SETUP_METHOD, TOOL_DEFINITIONS, TOOL_NAMES } from "@sso-auditor/core";
 import { createServer } from "../src/server.js";
 
 let client: Client;
@@ -63,8 +63,8 @@ describe("mcp server", () => {
     expect(textOf(result)).toContain("Unknown tool");
   });
 
-  it("sends AUDIT_METHOD as instructions", () => {
-    expect(client.getInstructions()).toBe(AUDIT_METHOD);
+  it("sends AUDIT_METHOD and SETUP_METHOD as instructions", () => {
+    expect(client.getInstructions()).toBe(`${AUDIT_METHOD}\n${SETUP_METHOD}`);
     expect(client.getServerVersion()).toMatchObject({ name: "sso-auditor", version: "0.1.0" });
   });
 });

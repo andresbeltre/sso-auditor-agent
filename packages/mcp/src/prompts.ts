@@ -50,6 +50,36 @@ export const PROMPTS: readonly PromptSpec[] = [
       },
     ],
   },
+  {
+    name: "plan_integration",
+    title: "Plan a new SSO integration",
+    description:
+      "Write the step-by-step setup for connecting an app to an identity provider (SAML or OIDC), check the app's values first, and list what to hand back to the app.",
+    arguments: [
+      { name: "idp", description: "Identity provider: Entra ID, Okta or Google Workspace.", required: true },
+      { name: "protocol", description: "saml or oidc.", required: true },
+      {
+        name: "app",
+        description: "What you know about the app: name, SP metadata path, entity ID, ACS URL, NameID format, redirect URIs (optional).",
+        required: false,
+      },
+    ],
+  },
+  {
+    name: "verify_integration",
+    title: "Verify an SSO integration",
+    description:
+      "Check an integration before or after the first sign-in: metadata or discovery, then the SAML response or ID token from a test sign-in.",
+    arguments: [
+      { name: "protocol", description: "saml or oidc.", required: true },
+      {
+        name: "paths",
+        description: "Absolute paths: IdP/SP metadata, discovery JSON, SAML response or ID token, separated by commas or newlines.",
+        required: true,
+      },
+      { name: "context", description: "The app's values (entity ID, ACS URL, client ID, issuer) and the IdP (optional).", required: false },
+    ],
+  },
 ];
 
 const DEFAULT_TOOLS: ReadonlySet<string> = new Set(TOOL_DEFINITIONS.map((t) => t.name));
@@ -166,6 +196,57 @@ function evidence(args: Record<string, string>, tools: ReadonlySet<string>): Get
   return userMessage(sections);
 }
 
+function plan(args: Record<string, string>, tools: ReadonlySet<string>): GetPromptResult {
+  const sections = [
+    "You are helping an IT or identity administrator set up single sign-on between an app and an identity provider.",
+    section("Integration", `IdP: ${args.idp}`, `Protocol: ${args.protocol}`),
+  ];
+  if (args.app) sections.push(section("What the user knows about the app", args.app));
+  sections.push(
+    section(
+      "1. Collect the app's values",
+      "SAML: SP entity ID, ACS URL, NameID format, attributes; best taken from the app's SP metadata by absolute path. OIDC: redirect URIs and client type (web, spa, native).",
+      "Ask for anything missing. Never invent an entity ID, URL or NameID format.",
+    ),
+    section(
+      "2. Plan",
+      tools.has("plan_integration")
+        ? "Call `plan_integration` with the IdP (entra, okta or google), the protocol and the values (or `sp_metadata_path`). Resolve preflight errors first, then give the steps in order with their menu paths and field names, flag any step whose path is unconfirmed, and list the handoff values. Secrets go straight into the app's secret store, never into chat."
+        : "Write the steps from the IdP's own documentation, citing the page for each step. Say plainly when you are not sure of a menu path.",
+    ),
+    section(
+      "3. Verify",
+      tools.has("verify_integration")
+        ? "Tell the user to export the IdP metadata (SAML) or save the discovery document (OIDC), and run `verify_integration` with it before the first sign-in; then again with the SAML response or ID token from a test sign-in."
+        : "Tell the user how to test the sign-in with an assigned test user, and what to capture if it fails.",
+    ),
+  );
+  return userMessage(sections);
+}
+
+function verify(args: Record<string, string>, tools: ReadonlySet<string>): GetPromptResult {
+  const paths = splitPaths(args.paths ?? "");
+  if (paths.length === 0) {
+    throw new McpError(ErrorCode.InvalidParams, "Argument paths contains no file paths");
+  }
+  const sections = [
+    "You are checking that a single sign-on integration is set up correctly.",
+    section("Protocol", args.protocol ?? ""),
+    section("Files", ...paths.map((p) => `- ${p}`)),
+  ];
+  if (args.context) sections.push(section("Context from the user", args.context));
+  sections.push(
+    section(
+      "How",
+      tools.has("verify_integration")
+        ? "Work out which file is which (IdP metadata, SP metadata, SAML response, discovery JSON, ID token); `load_artifact` tells you a file's type. Then call `verify_integration` once with every file in its matching *_path field and the app's values. Ask for the app's values (entity ID and ACS URL, or client ID and issuer) if the context doesn't give them."
+        : "Before reading anything, tell the user that reading these files sends their contents to the AI provider unmasked, and ask them to confirm.",
+      "Report the verdict, then each fail and warn with who fixes it and how. For a pre-login check, end with what to capture at the test sign-in.",
+    ),
+  );
+  return userMessage(sections);
+}
+
 export function renderPrompt(
   name: string,
   args: Record<string, string> | undefined,
@@ -186,6 +267,10 @@ export function renderPrompt(
       return audit(values, availableTools);
     case "next_evidence":
       return evidence(values, availableTools);
+    case "plan_integration":
+      return plan(values, availableTools);
+    case "verify_integration":
+      return verify(values, availableTools);
     default:
       throw new McpError(ErrorCode.InvalidParams, `Unknown prompt: ${name}`);
   }
