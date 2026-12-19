@@ -17,3 +17,5 @@ export { preflight } from "./preflight.js";
 export type { PreflightFinding } from "./preflight.js";
 export { NAME_ID_FORMATS, normalizeNameIdFormat } from "./nameid.js";
 export type * from "./types.js";
+export { verifySaml, verifyOidc, certificateDates, CERT_WARN_DAYS } from "./verify.js";
+export type { CheckStatus, IntegrationCheck, VerificationResult, SamlVerifyInput, OidcVerifyInput, OidcDiscovery } from "./verify.js";

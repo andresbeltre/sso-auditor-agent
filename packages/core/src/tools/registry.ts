@@ -8,6 +8,7 @@ import { COLLECT_EVIDENCE_TOOL } from "./evidence-tool.js";
 import { TRIAGE_ERROR_TOOL } from "./triage-tool.js";
 import { EXTRACT_FROM_HAR_TOOL } from "./har-tool.js";
 import { PLAN_INTEGRATION_TOOL } from "./plan-tool.js";
+import { VERIFY_INTEGRATION_TOOL } from "./verify-tool.js";
 import { ARTIFACT_INPUT_PROPERTIES, type ToolHandler, type ToolModule } from "./context.js";
 import { getDefaultSession, type AuditSession } from "../session.js";
 import type { ToolResult, ToolDefinition } from "./types.js";
@@ -25,6 +26,7 @@ const TOOL_MODULES: ToolModule[] = [
   COLLECT_EVIDENCE_TOOL,
   EXTRACT_FROM_HAR_TOOL,
   PLAN_INTEGRATION_TOOL,
+  VERIFY_INTEGRATION_TOOL,
 ];
 
 const HANDLERS: Record<string, ToolHandler> = {

@@ -53,3 +53,8 @@ export type {
   IntegrationPlan, PlanStep, PlanHandoff, PreflightFinding,
 } from "./setup/index.js";
 export { PLAN_INTEGRATION_TOOL } from "./tools/plan-tool.js";
+export { verifySaml, verifyOidc, certificateDates, CERT_WARN_DAYS } from "./setup/index.js";
+export type {
+  CheckStatus, IntegrationCheck, VerificationResult, SamlVerifyInput, OidcVerifyInput, OidcDiscovery,
+} from "./setup/index.js";
+export { VERIFY_INTEGRATION_TOOL } from "./tools/verify-tool.js";
