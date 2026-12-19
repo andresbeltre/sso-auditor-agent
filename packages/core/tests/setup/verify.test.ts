@@ -65,6 +65,17 @@ describe("verifySaml", () => {
     const xml = read("okta/saml-response.xml").replace(/status:Success/, "status:Responder");
     expect(byId(verifySaml({ response: parseSamlXml(xml) }), "response-status")?.status).toBe("fail");
   });
+  it("warns on a validity window longer than a day", () => {
+    const xml = read("okta/saml-response.xml");
+    const r = verifySaml({ response: parseSamlXml(xml) });
+    const c = byId(r, "response-validity")!;
+    const nb = xml.match(/NotBefore="([^"]+)"/)![1]!;
+    const noa = xml.match(/NotOnOrAfter="([^"]+)"/)![1]!;
+    const long = (Date.parse(noa) - Date.parse(nb)) / 60000 > 24 * 60;
+    expect(c.status).toBe(long ? "warn" : "pass");
+    const short = xml.replace(/NotOnOrAfter="[^"]+"/g, `NotOnOrAfter="${new Date(Date.parse(nb) + 5 * 60000).toISOString()}"`);
+    expect(byId(verifySaml({ response: parseSamlXml(short) }), "response-validity")?.status).toBe("pass");
+  });
   it("is incomplete with nothing to check", () => {
     expect(verifySaml({}).verdict).toBe("incomplete");
   });

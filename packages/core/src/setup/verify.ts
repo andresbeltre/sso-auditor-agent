@@ -30,6 +30,8 @@ export interface VerificationResult {
 /** Certificates expiring within this many days get a warning. */
 export const CERT_WARN_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Assertion validity windows longer than this get a warning. */
+export const MAX_WINDOW_MINUTES = 24 * 60;
 
 function sameExceptSlashOrCase(a: string, b: string): boolean {
   const n = (s: string) => s.trim().replace(/\/+$/, "").toLowerCase();
@@ -197,7 +199,9 @@ export function verifySaml(input: SamlVerifyInput): VerificationResult {
         const mins = Math.round((noa.getTime() - nb.getTime()) / 60000);
         add(noa <= nb
           ? { id: "response-validity", status: "fail", title: "Validity window", detail: `NotOnOrAfter (${a.conditions.notOnOrAfter}) is not after NotBefore (${a.conditions.notBefore}).`, fixSide: "idp" }
-          : { id: "response-validity", status: "pass", title: "Validity window", detail: `${mins} minute(s), ${a.conditions.notBefore} to ${a.conditions.notOnOrAfter}${noa < now ? " (expired now, as expected for a captured response)" : ""}.` });
+          : mins > MAX_WINDOW_MINUTES
+            ? { id: "response-validity", status: "warn", title: "Validity window", detail: `${mins} minute(s), ${a.conditions.notBefore} to ${a.conditions.notOnOrAfter}. IdPs normally issue assertions valid for minutes; a window this long makes a stolen assertion reusable for longer.`, fixSide: "idp" }
+            : { id: "response-validity", status: "pass", title: "Validity window", detail: `${mins} minute(s), ${a.conditions.notBefore} to ${a.conditions.notOnOrAfter}${noa < now ? " (expired now, as expected for a captured response)" : ""}.` });
       }
     }
   }
