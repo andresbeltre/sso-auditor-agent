@@ -39,6 +39,8 @@ Admin consoles usually require MFA for admins. Entra in particular enforces it f
 1. **Console steps.** Someone with the admin login follows the runbook (`LIVE_TARGET=<target> npm run plan`) in the console and records each step. That is either the owner, or an agent working in the owner's own signed-in browser while the owner answers the MFA prompts. An agent in a cloud session never holds an admin password.
 2. **Sign-in and verify.** This is automated. An agent runs `npm run signin` with the test user's credentials and records the result.
 
+For Entra ID, an agent can also do the setup itself through Microsoft's MCP server, with you approving each change: see [entra-mcp.md](entra-mcp.md).
+
 ## Network (cloud sessions)
 
 The browser driver and the test app need these hosts. The admin consoles are not on the list because they're used in the owner's browser.
