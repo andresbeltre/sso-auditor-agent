@@ -45,3 +45,11 @@ export {
 } from "./tools/har-tool.js";
 export { looksLikeHar } from "./har/detect.js";
 export { summarizeArtifact } from "./tools/summaries.js";
+export {
+  SETUP_GUIDES, findGuide, buildPlan, specFromSpMetadata, preflight, NAME_ID_FORMATS, normalizeNameIdFormat,
+} from "./setup/index.js";
+export type {
+  SetupGuide, SetupStep, SetupPhase, SetupProtocol, AppSpec, AppField, OidcAppType, HandoffValue, VendorRule,
+  IntegrationPlan, PlanStep, PlanHandoff, PreflightFinding,
+} from "./setup/index.js";
+export { PLAN_INTEGRATION_TOOL } from "./tools/plan-tool.js";
