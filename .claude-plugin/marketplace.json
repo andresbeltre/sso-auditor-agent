@@ -1,6 +1,6 @@
 {
   "name": "sso-auditor",
-  "description": "Diagnose broken SSO logins (SAML, OIDC) from screenshots, error codes, SAML responses, JWTs and metadata.",
+  "description": "Set up SSO integrations (SAML, OIDC) step by step, verify them, and diagnose broken logins.",
   "owner": {
     "name": "Andrés Beltré",
     "url": "https://github.com/andresbeltre"
@@ -9,7 +9,7 @@
     {
       "name": "sso-auditor",
       "source": "./plugins/claude-code",
-      "description": "SSO Auditor skill and MCP server: triage SSO login errors and audit SAML responses, JWTs and IdP/SP metadata.",
+      "description": "SSO Integration Agent: setup runbooks and integration checks for Entra ID, Okta and Google Workspace, plus diagnosis of broken SSO logins from screenshots, error codes, SAML responses, JWTs and metadata.",
       "category": "security",
       "tags": ["sso", "saml", "oidc"]
     }

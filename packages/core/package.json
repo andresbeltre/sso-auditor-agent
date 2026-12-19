@@ -1,7 +1,7 @@
 {
   "name": "@sso-auditor/core",
   "version": "0.1.0",
-  "description": "SSO/SAML/OIDC parsers, validators and audit tools (provider-neutral, no AI or CLI dependencies)",
+  "description": "SSO integration setup guides, integration checks, SAML/OIDC parsers and diagnosis tools (provider-neutral, no AI or CLI dependencies)",
   "type": "module",
   "exports": {
     ".": {

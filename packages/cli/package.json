@@ -1,7 +1,7 @@
 {
   "name": "@sso-auditor/cli",
   "version": "0.1.0",
-  "description": "AI agent CLI for diagnosing SSO/SAML/OIDC misconfigurations using Claude tool-use",
+  "description": "CLI to plan, verify and diagnose SSO integrations (SAML, OIDC): offline setup runbooks and checks, plus a Claude agent for diagnosis",
   "type": "module",
   "bin": {
     "sso-auditor": "dist/index.js"

@@ -1,10 +1,10 @@
 # @sso-auditor/core
 
-The library behind SSO Auditor: SAML, metadata and JWT parsers, the checks, the per-IdP error catalog, masking, HAR extraction, and a provider-neutral tool registry that any agent loop or MCP server can expose. [`@sso-auditor/mcp`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/mcp/README.md) and [`@sso-auditor/cli`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/cli/README.md) are thin front ends over it.
+The library behind SSO Integration Agent: setup guides and the integration planner and checks, SAML, metadata and JWT parsers, the checks, the per-IdP error catalog, masking, HAR extraction, and a provider-neutral tool registry that any agent loop or MCP server can expose. [`@sso-auditor/mcp`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/mcp/README.md) and [`@sso-auditor/cli`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/cli/README.md) are thin front ends over it.
 
 Core has no network access and makes no AI calls. Its only dependency is `fast-xml-parser`.
 
-Use this package to build your own front end (another agent framework, a web service, a test harness). To use SSO Auditor directly, pick the MCP server or the CLI.
+Use this package to build your own front end (another agent framework, a web service, a test harness). To use SSO Integration Agent directly, pick the MCP server or the CLI.
 
 ## Install
 
@@ -82,6 +82,8 @@ Tools that take an artifact accept exactly one of `artifact_id`, `path` (absolut
 | `triage_error` | facts read from a screenshot: `error_code`, `message_text`, `url`, `correlation_id`, `timestamp`, `idp`, `browser` | Matching entry (or best guess) with causes, fix side and fix steps, whether it is solvable now, and what evidence to collect next. |
 | `collect_evidence_instructions` | `kind`, or `idp` and/or `browser` | Step-by-step capture instructions: SAML-tracer, HAR export per browser, Entra sign-in logs, Okta System Log, AD FS event log, Google Workspace audit log, Ping logs. |
 | `generate_diagnosis_report` | `summary`, `protocol`, `issues` | Final structured report; agent loops use it as the end signal. |
+| `plan_integration` | `idp`, `protocol`; the app's values (`app_name`, `sp_entity_id`, `acs_url`, `sign_on_url`, `name_id_format`, `attributes`, `redirect_uris`, `app_type`) or `sp_metadata_path` / `sp_metadata_artifact_id` | Setup runbook for the IdP console filled with the app's values, with menu paths, vendor field names and source pages; preflight findings; handoff values; how to verify. No arguments: the covered IdP/protocol pairs. |
+| `verify_integration` | `protocol`; expected values (`sp_entity_id`, `acs_url`, `name_id_format` or `client_id`, `issuer`); files as `*_path` or `*_artifact_id`: `idp_metadata`, `sp_metadata`, `saml_response`, `discovery`, `id_token` | Pass/fail/warn checks before the first sign-in (metadata or discovery, certificate dates, both sides agree) and after it (the real response or token), who fixes each failure, and a verdict. |
 
 ## Other exports
 
