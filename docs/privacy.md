@@ -1,6 +1,6 @@
 # Privacy
 
-This page says exactly what SSO Auditor does with the data you give it, for each way of using it. The behavior described here is implemented in `@sso-auditor/core` ([`masking/`](../packages/core/src/masking), [`artifacts/`](../packages/core/src/artifacts), [`session.ts`](../packages/core/src/session.ts)) and is shared by the MCP server and the CLI. Neither SSO Auditor package sends telemetry.
+This page says exactly what SSO Integration Agent does with the data you give it, for each way of using it. The behavior described here is implemented in `@sso-auditor/core` ([`masking/`](../packages/core/src/masking), [`artifacts/`](../packages/core/src/artifacts), [`session.ts`](../packages/core/src/session.ts)) and is shared by the MCP server and the CLI. Neither SSO Integration Agent package sends telemetry.
 
 ## Short version
 
@@ -13,7 +13,7 @@ This page says exactly what SSO Auditor does with the data you give it, for each
 
 ## Who receives what
 
-SSO Auditor's own code makes no network calls: `@sso-auditor/core` and `@sso-auditor/mcp` have no network code, and the CLI talks only to the Anthropic API.
+SSO Integration Agent's own code makes no network calls: `@sso-auditor/core` and `@sso-auditor/mcp` have no network code, and the CLI's `audit` command talks only to the Anthropic API, and its `plan` and `verify` commands make no network calls.
 
 | Mode | Process that reads your files | Data that leaves your machine | Recipient |
 |---|---|---|---|
@@ -21,6 +21,7 @@ SSO Auditor's own code makes no network calls: `@sso-auditor/core` and `@sso-aud
 | MCP server, content pasted into the chat | Your AI app has the content before the tool runs | The pasted content itself, plus tool results (masked) | Same as above |
 | CLI (`sso-auditor audit`) | The CLI process | Artifact ids, detected types and masked summaries in the first message; masked tool results; the audit method (system prompt) and tool definitions; the `--issuer` / `--audience` values as given; the `--image` screenshot if given | Anthropic, through the Messages API (`api.anthropic.com` unless you set `ANTHROPIC_BASE_URL`, which the Anthropic SDK reads). Requests use server-side fallbacks, so Anthropic may run a request on another Claude model. |
 | CLI with `--no-mask` | The CLI process | As above, with people-masking off (always-removed values are still removed) | Anthropic |
+| CLI (`sso-auditor plan`, `sso-auditor verify`) | The CLI process | Nothing: these commands make no network calls and print to your terminal only | Nobody |
 
 The CLI does not put local file paths or file names in its messages: artifacts are labelled by role ("main artifact", "IdP metadata", "SP metadata", "HAR capture"), and the `path` field is removed from the local `load_artifact` / `extract_from_har` results before they go into the first message. The model can still call `load_artifact` or `extract_from_har` itself with a path it chooses; the CLI then reads that file locally under the same path rules (below) and the model sees only the masked result.
 
@@ -88,13 +89,15 @@ Start the server with the environment variable `SSO_AUDITOR_MASK` set to `off`, 
 
 `sso-auditor audit` loads every file you give it (`-i`, `--idp-metadata`, `--sp-metadata`, `--har`) and any `--text` value into a local session before the first request, and sends Claude only the ids, detected types and masked summaries. The final report is printed in your terminal with real values: the CLI unmasks it locally from the session. The JSON from `--json` is unmasked the same way. `SSO_AUDITOR_MASK` is ignored by the CLI; its opt-out is `--no-mask`, which prints a warning to stderr.
 
+`sso-auditor plan` and `sso-auditor verify` never call a model or the network. They read the files you name, run the same checks as the `plan_integration` and `verify_integration` tools, and print real values (no masking, since nothing leaves the machine). Keep their output out of tickets if the files hold personal data: a `verify` run on a SAML response from a real user prints that response's issuer, audience and NameID format, not the NameID itself.
+
 ### CLI with `--no-mask`
 
 People-masking is off for the first message and every tool result. Always-removed values are still removed.
 
 ### Screenshots
 
-- **AI apps:** the image goes to your provider as part of the conversation; SSO Auditor never sees it. The AI reads it and calls `triage_error` with the facts it read. The audit method sent to the app tells the AI to suggest cropping.
+- **AI apps:** the image goes to your provider as part of the conversation; SSO Integration Agent never sees it. The AI reads it and calls `triage_error` with the facts it read. The audit method sent to the app tells the AI to suggest cropping.
 - **CLI `--image`:** the file is sent to Anthropic as-is, with a warning on stderr. Only PNG, JPEG, GIF and WebP are accepted (detected from the file's bytes, not its extension), up to 3.75 MB (5 MB once base64-encoded, the API's per-image limit).
 
 There is no masking inside images. Crop to the error box so names, emails and tenant details stay out.

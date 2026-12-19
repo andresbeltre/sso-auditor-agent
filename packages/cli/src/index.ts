@@ -52,7 +52,7 @@ program
       },
       onPrepared: (input) => {
         if (options.json) return; // keep stdout pure JSON
-        console.log(chalk.cyan("\n  SSO Auditor Agent"));
+        console.log(chalk.cyan("\n  SSO Integration Agent: audit"));
         for (const a of input.artifacts) console.log(chalk.dim(`  Detected: ${a.type.replace(/_/g, " ")}`));
         if (input.har.length > 0) console.log(chalk.dim("  HAR capture: sign-in parts extracted locally"));
         if (input.image) console.log(chalk.dim("  Screenshot attached"));

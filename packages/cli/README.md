@@ -1,6 +1,9 @@
 # @sso-auditor/cli
 
-`sso-auditor`: a command-line SSO diagnosis agent. You give it SAML responses, JWTs, IdP/SP metadata, an error code, a HAR capture or an error screenshot; Claude (through the Anthropic API, with your API key) calls the [`@sso-auditor/core`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/core/README.md) tools on them and prints a report with ranked issues and fix steps.
+`sso-auditor`: plan, verify and diagnose SSO integrations from the command line.
+
+- `sso-auditor plan` and `sso-auditor verify` run offline with no API key: they print the IdP setup runbook for an app, and check an integration before and after its first sign-in (see [Plan and verify](#plan-and-verify)).
+- `sso-auditor audit` is a diagnosis agent. You give it SAML responses, JWTs, IdP/SP metadata, an error code, a HAR capture or an error screenshot; Claude (through the Anthropic API, with your API key) calls the [`@sso-auditor/core`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/core/README.md) tools on them and prints a report with ranked issues and fix steps.
 
 Use this package for scripts, CI, or when you have an Anthropic API key and no AI app. If you use an AI app (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code + Copilot), use [`@sso-auditor/mcp`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/mcp/README.md) instead: the app does the reasoning on your existing subscription and no API key is needed.
 
@@ -42,6 +45,30 @@ On start the CLI loads a `.env` file from the **current directory** (with [doten
 `SSO_AUDITOR_MASK` (the MCP server's masking switch) is ignored by the CLI. Use `--no-mask`.
 
 The Anthropic SDK also reads its own environment variables, such as `ANTHROPIC_BASE_URL`.
+
+## Plan and verify
+
+No API key, no network, no model call. Relative paths are fine. `--json` prints the result as JSON.
+
+```bash
+# What's covered
+sso-auditor plan
+
+# SAML setup from the app's SP metadata
+sso-auditor plan --idp entra --protocol saml --name Payroll --sp-metadata sp-metadata.xml --name-id-format email --attribute email --attribute groups
+
+# OIDC setup for a single-page app
+sso-auditor plan --idp okta --protocol oidc --name Portal --app-type spa --redirect-uri https://portal.example.com/callback
+
+# Before the first sign-in
+sso-auditor verify --protocol saml --idp-metadata idp-metadata.xml --sp-metadata sp-metadata.xml --entity-id https://payroll.example.com --acs-url https://payroll.example.com/saml/acs
+
+# After a test sign-in
+sso-auditor verify --protocol saml --idp-metadata idp-metadata.xml --saml-response response.xml --entity-id https://payroll.example.com
+sso-auditor verify --protocol oidc --discovery openid-configuration.json --id-token id-token.jwt --client-id <client id>
+```
+
+Exit codes: `plan` returns 0 when the plan is ready and 2 when values are missing or a preflight check fails; `verify` returns 2 when a check fails. Both return 1 on bad input. These commands print real values (nothing is masked, because nothing leaves the machine).
 
 ## Usage
 

@@ -79,8 +79,8 @@ The server takes no command-line options. It reads two environment variables, wh
 
 ## What it provides
 
-- **Tools:** every tool in `@sso-auditor/core`'s `TOOL_DEFINITIONS`, with the same names, descriptions and JSON Schemas. Tools added to core appear without changes here. Today these are: `load_artifact`, `extract_from_har`, `decode_saml_assertion`, `parse_saml_response`, `validate_saml_conditions`, `parse_idp_metadata`, `parse_sp_metadata`, `compare_metadata`, `check_identity_values`, `decode_jwt`, `validate_oidc_claims`, `lookup_error_code`, `triage_error`, `collect_evidence_instructions`, `generate_diagnosis_report`. See [`@sso-auditor/core`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/core/README.md#tools) for what each does.
-- **Instructions:** core's audit method (`AUDIT_METHOD`) is sent as the server's `instructions`, so apps that use them know the workflow: triage from a screenshot first, ask for one piece of evidence at a time, load files by path.
+- **Tools:** every tool in `@sso-auditor/core`'s `TOOL_DEFINITIONS`, with the same names, descriptions and JSON Schemas. Tools added to core appear without changes here. Today these are: `load_artifact`, `extract_from_har`, `decode_saml_assertion`, `parse_saml_response`, `validate_saml_conditions`, `parse_idp_metadata`, `parse_sp_metadata`, `compare_metadata`, `check_identity_values`, `decode_jwt`, `validate_oidc_claims`, `lookup_error_code`, `triage_error`, `collect_evidence_instructions`, `generate_diagnosis_report`, `plan_integration`, `verify_integration`. See [`@sso-auditor/core`](https://github.com/andresbeltre/sso-auditor-agent/blob/main/packages/core/README.md#tools) for what each does.
+- **Instructions:** core's audit method (`AUDIT_METHOD`) followed by its setup method (`SETUP_METHOD`) is sent as the server's `instructions`, so apps that use them know both workflows: triage from a screenshot first, ask for one piece of evidence at a time, load files by path; and for a new integration, plan, resolve preflight errors, hand off, verify before and after the first sign-in.
 - **Prompts** (for apps that show MCP prompts, often as slash commands):
 
 | Prompt | Arguments | What it does |
@@ -88,6 +88,8 @@ The server takes no command-line options. It reads two environment variables, wh
 | `triage_screenshot` | `details` (optional) | Read an SSO error screenshot, find the likely cause and which side fixes it, give fix steps. |
 | `audit_files` | `paths` (required: absolute paths, comma- or newline-separated), `context` (optional) | Load the files by path and audit them. |
 | `next_evidence` | `situation` (optional), `idp` (optional) | Name the single most useful next artifact to collect and how to capture it. |
+| `plan_integration` | `idp` (required), `protocol` (required), `app` (optional) | Plan a new integration: collect the app's values, write the IdP steps, list the handoff values. |
+| `verify_integration` | `protocol` (required), `paths` (required), `context` (optional) | Check an integration from its metadata, discovery document, SAML response or ID token. |
 
 Tool results are one text block holding the result as JSON. A failed call (bad input, unknown tool, file refused) is returned as a tool result with `isError: true` and the error text, never as a protocol error.
 
