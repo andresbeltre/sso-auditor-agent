@@ -6,12 +6,13 @@ import { Command } from "commander";
 import chalk from "chalk";
 import { runAudit, type AuditOptions } from "./cli.js";
 import { printProgress, clearProgress } from "./output/formatter.js";
+import { runPlan, runVerify } from "./setup-commands.js";
 
 const program = new Command();
 
 program
   .name("sso-auditor")
-  .description("AI agent for diagnosing SSO/SAML/OIDC misconfigurations")
+  .description("Set up SSO integrations and diagnose them when they break (SAML, OIDC)")
   .version("0.1.0");
 
 program
@@ -75,6 +76,54 @@ program
       },
     });
     if (code !== 0) process.exit(code);
+  });
+
+const collect = (v: string, prev: string[] = []) => [...prev, v];
+const setupIO = { out: (s: string) => console.log(s), err: (s: string) => console.error(s) };
+
+program
+  .command("plan")
+  .description(
+    "Write the setup runbook for connecting an app to an IdP (offline, no API key). " +
+      "Checks the app's values first. Exit code 0 when ready, 2 when values are missing or wrong."
+  )
+  .option("--idp <idp>",               "entra, okta or google (omit both --idp and --protocol to list what's covered)")
+  .option("--protocol <protocol>",     "saml or oidc")
+  .option("--name <name>",             "App name in the IdP console")
+  .option("--sp-metadata <file>",      "SAML: the app's SP metadata XML (fills entity ID, ACS URL, NameID format)")
+  .option("--entity-id <id>",          "SAML: SP entity ID")
+  .option("--acs-url <url>",           "SAML: Assertion Consumer Service URL")
+  .option("--sign-on-url <url>",       "SAML: sign-on URL")
+  .option("--name-id-format <format>", "SAML: emailAddress, persistent, transient, unspecified or a URN")
+  .option("--attribute <name>",        "Attribute or claim the app needs (repeatable)", collect)
+  .option("--redirect-uri <uri>",      "OIDC: redirect URI (repeatable)", collect)
+  .option("--app-type <type>",         "OIDC: web, spa or native (default web)")
+  .option("--json",                    "Output the plan as JSON")
+  .action(async (options) => {
+    process.exitCode = await runPlan(options, setupIO);
+  });
+
+program
+  .command("verify")
+  .description(
+    "Check an integration before or after the first sign-in (offline, no API key). " +
+      "Exit code 2 when a check fails."
+  )
+  .requiredOption("--protocol <protocol>", "saml or oidc")
+  .option("--idp <idp>",                   "entra, okta, google, adfs or ping")
+  .option("--idp-metadata <file>",         "SAML: IdP metadata XML")
+  .option("--sp-metadata <file>",          "SAML: SP metadata XML")
+  .option("--saml-response <file>",        "SAML: response from a test sign-in (XML or base64)")
+  .option("--entity-id <id>",              "SAML: the SP entity ID the app uses")
+  .option("--acs-url <url>",               "SAML: the app's ACS URL")
+  .option("--name-id-format <format>",     "SAML: NameID format the app expects")
+  .option("--discovery <file>",            "OIDC: saved .well-known/openid-configuration JSON")
+  .option("--id-token <file>",             "OIDC: ID token from a test sign-in")
+  .option("--client-id <id>",              "OIDC: the app's client ID")
+  .option("--issuer <url>",                "OIDC: the issuer the app is configured with")
+  .option("--json",                        "Output the result as JSON")
+  .action(async (options) => {
+    process.exitCode = await runVerify(options, setupIO);
   });
 
 program.parseAsync(process.argv).catch((err) => {

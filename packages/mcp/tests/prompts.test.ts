@@ -32,11 +32,35 @@ function textOf(result: Awaited<ReturnType<Client["getPrompt"]>>): string {
 }
 
 describe("mcp prompts", () => {
-  it("lists the three flow prompts", async () => {
+  it("lists the flow prompts", async () => {
     const { prompts } = await client.listPrompts();
-    expect(prompts.map((p) => p.name)).toEqual(["triage_screenshot", "audit_files", "next_evidence"]);
+    expect(prompts.map((p) => p.name)).toEqual([
+      "triage_screenshot", "audit_files", "next_evidence", "plan_integration", "verify_integration",
+    ]);
     const audit = prompts.find((p) => p.name === "audit_files");
     expect(audit?.arguments?.find((a) => a.name === "paths")?.required).toBe(true);
+  });
+
+  it("plan prompt names plan_integration and verify_integration", async () => {
+    const result = await client.getPrompt({
+      name: "plan_integration",
+      arguments: { idp: "Okta", protocol: "saml", app: "SP metadata at /tmp/sp.xml" },
+    });
+    const text = textOf(result);
+    expect(text).toContain("/tmp/sp.xml");
+    expect(text).toContain("plan_integration");
+    expect(text).toContain("verify_integration");
+  });
+
+  it("verify prompt lists paths and requires them", async () => {
+    const result = await client.getPrompt({
+      name: "verify_integration",
+      arguments: { protocol: "oidc", paths: "/tmp/disc.json, /tmp/id.jwt" },
+    });
+    const text = textOf(result);
+    expect(text).toContain("/tmp/disc.json");
+    expect(text).toContain("verify_integration");
+    expect(() => renderPrompt("verify_integration", { protocol: "saml", paths: " , " })).toThrow();
   });
 
   it("triage prompt includes details and triage_error", async () => {
